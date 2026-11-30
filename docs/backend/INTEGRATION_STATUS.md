@@ -11,7 +11,7 @@ or demo data. Demo-only marketing/agent workflows are listed separately.
 | Screen / flow | API endpoints | Notes |
 | --- | --- | --- |
 | Signup, login, session | `GET /api/auth/register/options`, `POST /api/auth/register/basic`, `/register/verify-otp`, `/register/store`, `/register/finalize`, `/resend-otp`, `/login`, `/logout`, `GET /api/auth/me` | Four-step signup and dashboard login are live. Refresh runs automatically; forgot/reset password and accept-invite have no UI yet. |
-| Business information | `GET/PATCH /api/merchant`, `POST /api/merchant/publish` | Business name, trade, location, AI reply mode, and publish state. Lives in its own sidebar page. |
+| Business information | `GET/PATCH /api/merchant`, `POST /api/merchant/publish` | Grouped storefront, contact, and inbox editor for name, URL, trade, description, address, phone, email, timezone, and reply mode, plus publish state. Lives in its own sidebar page. |
 | Custom domain | `POST /api/merchant/domain` | Saves the domain and resets verification. DNS verification is not implemented yet (`POST /domain/verify` returns 501). |
 | Booking policy | `GET/PUT /api/availability/rules` | Minimum lead time is live; opening windows are preserved. Buffer stays per-service, and cancellation policy has no API yet. |
 | Services | `GET/POST /api/services`, `PATCH /api/services/:id`, `POST /:id/archive`, `POST /:id/restore` | List, add, edit price/deposit/duration, archive and restore. Delete is not exposed in the UI. |
@@ -21,8 +21,8 @@ or demo data. Demo-only marketing/agent workflows are listed separately.
 | Inbox | `GET/POST /api/conversations`, `GET /api/conversations/:id`, `POST /:id/messages`, `POST /:id/read`, `PATCH /:id` | Threads, replies, read state, close/reopen. |
 | Agent chat | Same conversation endpoints with `channel=agent` | General prompts are stored as an agent thread. Replies are deterministic and use live bookings/services/invoices/inbox data, not an LLM. |
 | Portfolio lookbook | `GET/POST /api/portfolio`, `DELETE /api/portfolio/:id` | Items use public HTTPS image URLs. Direct phone/file upload is not wired because there is no file-storage service yet. |
-| Staff & access | `GET/POST/PATCH/DELETE /api/staff` | The Staff page lists accounts and lets the owner invite, change role (staff/front desk) and remove members. Invited staff get a six-digit code outside production. |
-| Notifications | `GET /api/notifications`, `POST /:id/read`, `POST /read-all` | Top-bar bell lists booking, payment, and staff notifications with unread counts. Booking, payment, and staff events write notices in the same transaction. |
+| Staff & access | `GET/POST/PATCH/DELETE /api/staff` | The Staff page is a table with an Add staff modal. Owners can change role (staff/front desk), suspend and reactivate accounts, and revoke access; suspension ends all sessions. Invited staff get a six-digit code outside production. |
+| Notifications | `GET /api/notifications`, `POST /:id/read`, `POST /read-all` | Right-side top-bar bell lists booking, payment, staff, and inbox notifications with unread counts. Booking, payment, staff, and pending-conversation events write notices in the same transaction. |
 
 ## Existing API with no dashboard surface yet
 
