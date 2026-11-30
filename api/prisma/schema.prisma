@@ -220,6 +220,7 @@ model Merchant {
   intakeTemplates      IntakeTemplate[]
   conversations        Conversation[]
   messages             Message[]
+  notifications        Notification[]
 
   @@map("merchants")
 }
@@ -310,6 +311,7 @@ model User {
   availabilityOverrides AvailabilityOverride[]   @relation("AvailabilityOverrideStaff")
   holds                 BookingHold[]           @relation("HoldStaff")
   bookings              Booking[]               @relation("BookingStaff")
+  notifications         Notification[]
 
   @@index([merchantId])
   @@index([email])
@@ -898,4 +900,26 @@ model Message {
   @@unique([merchantId, providerId])
   @@index([merchantId, conversationId, createdAt])
   @@map("messages")
+}
+
+// In-app notifications for the merchant workspace. `user_id` is null for
+// merchant-wide notices (booking, payment) and set when the notice is aimed at
+// one teammate. Recipients are always scoped by merchant_id.
+model Notification {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId String    @map("merchant_id") @db.Uuid
+  userId     String?   @map("user_id") @db.Uuid
+  type       String    @db.VarChar(40)
+  title      String    @db.VarChar(140)
+  body       String?   @db.VarChar(500)
+  href       String?   @db.VarChar(300)
+  readAt     DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([merchantId, createdAt(sort: Desc)])
+  @@index([merchantId, readAt])
+  @@map("notifications")
 }

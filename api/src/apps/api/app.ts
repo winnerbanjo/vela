@@ -17,6 +17,7 @@ import { inboxRoutes } from '../../modules/inbox/routes.js';
 import { invoiceRoutes } from '../../modules/invoices/routes.js';
 import { jobRoutes } from '../../modules/jobs/routes.js';
 import { merchantRoutes } from '../../modules/merchant/routes.js';
+import { notificationRoutes } from '../../modules/notifications/routes.js';
 import { paymentConnectionRoutes } from '../../modules/payments/connections.js';
 import { paymentRoutes, paystackWebhookRoutes } from '../../modules/payments/routes.js';
 import { quoteRoutes } from '../../modules/quotes/routes.js';
@@ -126,6 +127,7 @@ export async function buildApp(config: AppConfig): Promise<FastifyInstance> {
   await app.register(paystackWebhookRoutes, { prefix: '/api/webhooks', config });
   await app.register(staffRoutes, { prefix: '/api/staff', config });
   await app.register(inboxRoutes, { prefix: '/api/conversations', config });
+  await app.register(notificationRoutes, { prefix: '/api/notifications', config });
   await app.register(healthRoutes, { prefix: '/health', version: config.version });
 
   return app;

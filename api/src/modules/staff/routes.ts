@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AppConfig } from '../../platform/config.js';
 import { createAuthGuards } from '../../platform/auth.js';
 import { writeAudit } from '../../platform/audit.js';
+import { createNotification } from '../notifications/create.js';
 import {
   ConflictError,
   ForbiddenError,
@@ -119,6 +120,14 @@ export const staffRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (app
           ip: request.ip,
           userAgent: request.headers['user-agent'] ?? null,
           requestId: request.id,
+        });
+
+        await createNotification(tx, {
+          merchantId,
+          type: 'staff',
+          title: `${body.name} was invited to the workspace`,
+          body: `They will sign in with ${body.email} as ${body.role === 'front_desk' ? 'Front desk' : 'Staff'}.`,
+          href: '/dashboard#staff',
         });
 
         return { user, otp };
@@ -238,6 +247,14 @@ export const staffRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (app
         ip: request.ip,
         userAgent: request.headers['user-agent'] ?? null,
         requestId: request.id,
+      });
+
+      await createNotification(tx, {
+        merchantId,
+        type: 'staff',
+        title: `${target.name} was removed from the workspace`,
+        body: 'Their sessions were revoked. Billing and history stay intact.',
+        href: '/dashboard#staff',
       });
     });
 
