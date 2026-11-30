@@ -88,7 +88,8 @@
       A.request('/api/conversations?limit=100'),
       A.request('/api/portfolio'),
       A.request('/api/payments?limit=50'),
-      A.request('/api/availability/rules')
+      A.request('/api/availability/rules'),
+      A.request('/api/auth/me')
     ]);
     return {
       merchant: results[0].merchant,
@@ -99,7 +100,8 @@
       conversations: results[5].conversations || [],
       portfolio: results[6].items || [],
       payments: results[7].payments || [],
-      availability: results[8]
+      availability: results[8],
+      currentUser: results[9].user
     };
   }
 
@@ -238,8 +240,19 @@
       paymentsList: paymentsList,
       photos: photos,
       agentConversationId: agentConversation ? agentConversation.id : null,
+      currentUser: data.currentUser
+        ? { id: data.currentUser.id, name: data.currentUser.name, role: data.currentUser.role }
+        : null,
       staffList: data.staff.map(function (member) {
-        return { id: member.id, name: member.name, role: member.role };
+        return {
+          id: member.id,
+          name: member.name,
+          email: member.email,
+          phone: member.phone || '',
+          role: member.role,
+          status: member.status,
+          lastLoginAt: member.lastLoginAt
+        };
       })
     };
   }
@@ -316,6 +329,18 @@
         return A.request('/api/services/' + encodeURIComponent(id) + '/' + (archived ? 'archive' : 'restore'), {
           method: 'POST'
         });
+      },
+      listStaff: function () {
+        return A.request('/api/staff');
+      },
+      inviteStaff: function (member) {
+        return A.request('/api/staff', { method: 'POST', body: member });
+      },
+      updateStaff: function (id, patch) {
+        return A.request('/api/staff/' + encodeURIComponent(id), { method: 'PATCH', body: patch });
+      },
+      removeStaff: function (id) {
+        return A.request('/api/staff/' + encodeURIComponent(id), { method: 'DELETE' });
       }
     };
   }

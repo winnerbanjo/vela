@@ -497,7 +497,7 @@
                   <li><a href="/terms">Terms of service</a></li>
                 </ul>
               </div>
-
+            
               <div class="footer-offices-col">
                 <div class="footer-offices-title">Offices</div>
                 <div class="footer-offices-grid">
@@ -566,7 +566,39 @@
 
       const forms = { 1: $('step-1'), 2: $('step-2'), 3: $('step-3'), 4: $('step-4') };
       const state = { email: '', step: 1, store: null };
-      let countries = [];
+      // Rendered immediately so the control never opens as an empty native
+      // popup while (or if) the API options request is still in flight.
+      const FALLBACK_COUNTRIES = [
+        { code: 'NG', name: 'Nigeria', dialCode: '234', currency: 'NGN' },
+        { code: 'GH', name: 'Ghana', dialCode: '233', currency: 'GHS' },
+        { code: 'KE', name: 'Kenya', dialCode: '254', currency: 'KES' },
+        { code: 'ZA', name: 'South Africa', dialCode: '27', currency: 'ZAR' },
+        { code: 'UG', name: 'Uganda', dialCode: '256', currency: 'UGX' },
+        { code: 'TZ', name: 'Tanzania', dialCode: '255', currency: 'TZS' },
+        { code: 'RW', name: 'Rwanda', dialCode: '250', currency: 'RWF' },
+        { code: 'ZM', name: 'Zambia', dialCode: '260', currency: 'ZMW' },
+        { code: 'BW', name: 'Botswana', dialCode: '267', currency: 'BWP' },
+        { code: 'NA', name: 'Namibia', dialCode: '264', currency: 'NAD' },
+        { code: 'SN', name: 'Senegal', dialCode: '221', currency: 'XOF' },
+        { code: 'CI', name: "Côte d'Ivoire", dialCode: '225', currency: 'XOF' },
+        { code: 'CM', name: 'Cameroon', dialCode: '237', currency: 'XAF' },
+        { code: 'US', name: 'United States', dialCode: '1', currency: 'USD' },
+        { code: 'CA', name: 'Canada', dialCode: '1', currency: 'CAD' },
+        { code: 'GB', name: 'United Kingdom', dialCode: '44', currency: 'GBP' },
+        { code: 'IE', name: 'Ireland', dialCode: '353', currency: 'EUR' },
+        { code: 'FR', name: 'France', dialCode: '33', currency: 'EUR' },
+        { code: 'DE', name: 'Germany', dialCode: '49', currency: 'EUR' },
+        { code: 'ES', name: 'Spain', dialCode: '34', currency: 'EUR' },
+        { code: 'IT', name: 'Italy', dialCode: '39', currency: 'EUR' },
+        { code: 'NL', name: 'Netherlands', dialCode: '31', currency: 'EUR' },
+        { code: 'PT', name: 'Portugal', dialCode: '351', currency: 'EUR' },
+        { code: 'AE', name: 'United Arab Emirates', dialCode: '971', currency: 'AED' },
+        { code: 'IN', name: 'India', dialCode: '91', currency: 'INR' }
+      ];
+      const FALLBACK_CURRENCIES = FALLBACK_COUNTRIES
+        .map(function (country) { return country.currency; })
+        .filter(function (currency, index, all) { return all.indexOf(currency) === index; });
+      let countries = FALLBACK_COUNTRIES;
       let slugEdited = false;
       let submitting = false;
       let resendTimer = null;
@@ -705,27 +737,53 @@
       }
 
       // --- Options ---------------------------------------------------------
+      function renderCountryOptions(list) {
+        const select = $('country');
+        const current = select.value;
+        select.innerHTML = list.map(function (country) {
+          return '<option value="' + escapeHtml(country.code) + '">' +
+            escapeHtml(country.name) + ' (+' + escapeHtml(country.dialCode) + ')</option>';
+        }).join('');
+        const chosen = list.find(function (country) { return country.code === current; }) ||
+          list.find(function (country) { return country.code === 'NG'; }) || list[0];
+        if (chosen) {
+          select.value = chosen.code;
+          applyCountry(chosen);
+        }
+      }
+
+      function renderCurrencyOptions(list) {
+        const select = $('currency');
+        const current = select.value;
+        select.innerHTML = list.map(function (currency) {
+          return '<option value="' + escapeHtml(currency) + '">' + escapeHtml(currency) + '</option>';
+        }).join('');
+        if (current && list.indexOf(current) !== -1) select.value = current;
+      }
+
       async function loadOptions() {
         try {
           const data = await A.options();
-          countries = data.countries || [];
-          $('country').innerHTML = countries.map(function (country) {
-            return '<option value="' + escapeHtml(country.code) + '">' +
-              escapeHtml(country.name) + ' (+' + escapeHtml(country.dialCode) + ')</option>';
-          }).join('');
-          $('currency').innerHTML = (data.currencies || []).map(function (currency) {
-            return '<option value="' + escapeHtml(currency) + '">' + escapeHtml(currency) + '</option>';
-          }).join('');
-          const nigeria = countries.find(function (country) { return country.code === 'NG'; }) || countries[0];
-          if (nigeria) {
-            $('country').value = nigeria.code;
-            applyCountry(nigeria);
+          const list = Array.isArray(data && data.countries) && data.countries.length
+            ? data.countries
+            : FALLBACK_COUNTRIES;
+          countries = list;
+          // Do not swap options while the native picker is open: replacing the
+          // list closes it mid-tap, which looks like the control blinking.
+          if (document.activeElement !== $('country') && !$('country').matches(':open')) {
+            renderCountryOptions(list);
+          } else {
+            setTimeout(function () { renderCountryOptions(list); }, 800);
           }
+          const currencies = Array.isArray(data && data.currencies) && data.currencies.length
+            ? data.currencies
+            : FALLBACK_CURRENCIES;
+          renderCurrencyOptions(currencies);
         } catch (error) {
-          // Keep the form usable with the local default; the submit will show
-          // the real connection error.
-          $('country').innerHTML = '<option value="NG">Nigeria (+234)</option>';
-          $('currency').innerHTML = '<option value="NGN">NGN</option>';
+          // Keep a complete local list so the dropdown still works offline.
+          countries = FALLBACK_COUNTRIES;
+          renderCountryOptions(FALLBACK_COUNTRIES);
+          renderCurrencyOptions(FALLBACK_CURRENCIES);
           setAlert('Could not load the country list. Check that the Vela API is running.', 'error');
         }
       }
@@ -962,6 +1020,8 @@
       }
 
       updateSlugPreview();
+      renderCurrencyOptions(FALLBACK_CURRENCIES);
+      renderCountryOptions(FALLBACK_COUNTRIES);
       loadOptions();
     })();
   </script>

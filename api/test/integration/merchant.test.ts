@@ -379,4 +379,47 @@ describe.skipIf(!hasDatabase)('merchant, catalogue, and staff', () => {
     });
     expect(afterRemoval.statusCode).toBe(401);
   });
+
+  it('removes an invited member who has not set a password yet', async () => {
+    const owner = await createAccount(app);
+    const staffEmail = `invited-${randomUUID().slice(0, 8)}@example.com`;
+
+    const invite = await app.inject({
+      method: 'POST',
+      url: '/api/staff',
+      headers: auth(owner.cookie),
+      payload: { name: 'Ada Invited', email: staffEmail, role: 'staff' },
+    });
+    expect(invite.statusCode).toBe(201);
+    const staffId = invite.json().user.id as string;
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: `/api/staff/${staffId}`,
+      headers: auth(owner.cookie),
+    });
+    expect(removed.statusCode).toBe(200);
+
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/api/staff',
+      headers: auth(owner.cookie),
+    });
+    expect(listed.json().staff).toHaveLength(1);
+
+    // The email is free again once the soft-deleted row is out of the way.
+    const reinvite = await app.inject({
+      method: 'POST',
+      url: '/api/staff',
+      headers: auth(owner.cookie),
+      payload: { name: 'Ada Invited', email: staffEmail, role: 'staff' },
+    });
+    expect(reinvite.statusCode).toBe(201);
+
+    await app.inject({
+      method: 'DELETE',
+      url: `/api/staff/${reinvite.json().user.id}`,
+      headers: auth(owner.cookie),
+    });
+  });
 });

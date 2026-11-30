@@ -217,9 +217,14 @@ export const staffRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (app
     }
 
     await app.db.$transaction(async (tx) => {
+      // The database requires a password before an account can be suspended.
+      // Invited members never set one, so leave them as invited while soft-deleted.
       await tx.user.update({
         where: { id },
-        data: { deletedAt: new Date(), status: 'suspended' },
+        data: {
+          deletedAt: new Date(),
+          ...(target.passwordHash ? { status: 'suspended' as const } : {}),
+        },
       });
       await revokeAllSessions(tx, id, 'removed_from_team');
       await writeAudit(tx, {

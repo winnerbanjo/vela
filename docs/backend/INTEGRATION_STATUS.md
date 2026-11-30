@@ -1,6 +1,6 @@
 # Frontend/API integration status
 
-Last updated: 30 November 2026
+Last updated: 30 November 2026 (team management added)
 
 This is the working checklist for connecting the dashboard screens to the API.
 "Connected" means the screen reads and writes through the API, not localStorage
@@ -10,7 +10,7 @@ or demo data. Demo-only marketing/agent workflows are listed separately.
 
 | Screen / flow | API endpoints | Notes |
 | --- | --- | --- |
-| Signup, login, session | `POST /api/auth/register/basic`, `/register/verify`, `/register/complete`, `/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Four-step signup and dashboard login are live. |
+| Signup, login, session | `GET /api/auth/register/options`, `POST /api/auth/register/basic`, `/register/verify-otp`, `/register/store`, `/register/finalize`, `/resend-otp`, `/login`, `/logout`, `GET /api/auth/me` | Four-step signup and dashboard login are live. Refresh runs automatically; forgot/reset password and accept-invite have no UI yet. |
 | Website details and publish | `GET/PATCH /api/merchant`, `POST /api/merchant/publish` | Name, slug, bio, location, publish state. |
 | Custom domain | `POST /api/merchant/domain` | Saves the domain and resets verification. DNS verification is not implemented yet (`POST /domain/verify` returns 501). |
 | Booking policy | `GET/PUT /api/availability/rules` | Minimum lead time is live; opening windows are preserved. Buffer stays per-service, and cancellation policy has no API yet. |
@@ -21,16 +21,16 @@ or demo data. Demo-only marketing/agent workflows are listed separately.
 | Inbox | `GET/POST /api/conversations`, `GET /api/conversations/:id`, `POST /:id/messages`, `POST /:id/read`, `PATCH /:id` | Threads, replies, read state, close/reopen. |
 | Agent chat | Same conversation endpoints with `channel=agent` | General prompts are stored as an agent thread. Replies are deterministic and use live bookings/services/invoices/inbox data, not an LLM. |
 | Portfolio lookbook | `GET/POST /api/portfolio`, `DELETE /api/portfolio/:id` | Items use public HTTPS image URLs. Direct phone/file upload is not wired because there is no file-storage service yet. |
+| Staff & access | `GET/POST/PATCH/DELETE /api/staff` | Settings lists staff accounts and lets the owner invite, change role (staff/front desk) and remove members. Invited staff get a six-digit code outside production. |
 
 ## Existing API with no dashboard surface yet
 
 | Area | Endpoints | Needed to finish |
 | --- | --- | --- |
-| Staff management | `GET/POST/PATCH/DELETE /api/staff` | Settings needs a team list, invite/role editor. GET is already used for service/staff names. |
 | Availability windows | `GET/PUT /api/availability/rules`, `/availability/overrides` | Lead time is wired; opening-hours and date overrides still need an editor. |
 | Quotes | `/api/quotes`, `/:id/send`, `/:id/versions`, public accept | No quotes screen. The current “Review quotation” agent workflow is still a demo. |
 | Jobs | `/api/jobs`, `/:id`, `/:id/status`, `/intake/templates` | No jobs/delivery screen. |
-| Invoices | `POST /api/invoices`, `/:id/send`, `/:id/void`, `/public/invoices/:token` | Money is read-only; no invoice composer. |
+| Invoices | `GET /api/invoices/:id`, `POST /:id/link`, `POST /:id/void`, `GET /public/invoices/:token`, `POST /public/invoices/:token/pay` | Money is read-only. There is no create or send route, so a composer needs a new API endpoint before it can be built. |
 | Payments settings | `/api/payments/settings`, `/banks`, `/payout-account` | Connected Apps → payments is still demo state. |
 | Payment ledger | `GET /api/payments/ledger/entries` | Money shows invoices and payments, but not the double-entry ledger. |
 | Portfolio edit | `PATCH /api/portfolio/:id` | Only create/delete are exposed. |
@@ -81,9 +81,9 @@ the matching module lands):
 
 ## Suggested order to finish
 
-1. Staff/team management in Settings (existing API).
+1. ~~Staff management in Settings (existing API).~~ Done.
 2. Quote composer and send/accept flow (existing API).
-3. Invoice composer and send/void (existing API).
+3. Invoice link/void actions (existing API), then a new create/send route for the composer.
 4. Connected Apps integrations module and encrypted credentials.
 5. Image storage + gallery/client-delivery module.
 6. Real channel ingestion (WhatsApp first) and drafting.
