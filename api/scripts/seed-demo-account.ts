@@ -322,6 +322,155 @@ async function main(): Promise<void> {
     });
   }
 
+  const conversationSeeds = [
+    {
+      channel: 'whatsapp' as const,
+      contactName: 'Chuka Nnamdi',
+      contactPhone: '+2348091123344',
+      status: 'pending' as const,
+      unread: 1,
+      messages: [
+        {
+          direction: 'inbound' as const,
+          author: 'customer' as const,
+          body: 'Hi, can I come around 4 for a haircut and beard? How much?',
+          minutesAgo: 12,
+        },
+      ],
+    },
+    {
+      channel: 'email' as const,
+      contactName: 'Kemi Adeleke (Horizon Capital)',
+      contactEmail: 'kemi.adeleke@horizoncap.ng',
+      subject: 'Corporate headshots for 18 staff',
+      status: 'pending' as const,
+      unread: 2,
+      messages: [
+        {
+          direction: 'inbound' as const,
+          author: 'customer' as const,
+          body: 'We need headshots for 18 staff at our Victoria Island office. Can you send a quote?',
+          minutesAgo: 45,
+        },
+        {
+          direction: 'inbound' as const,
+          author: 'customer' as const,
+          body: 'Also, would you be able to set up at our office on a Thursday?',
+          minutesAgo: 28,
+        },
+      ],
+    },
+    {
+      channel: 'whatsapp' as const,
+      contactName: 'Babatunde Ojo',
+      contactPhone: '+2348039987766',
+      status: 'open' as const,
+      unread: 0,
+      messages: [
+        {
+          direction: 'inbound' as const,
+          author: 'customer' as const,
+          body: "I'm stuck in traffic on Third Mainland, can we shift my 1:00 PM to 2:30 PM?",
+          minutesAgo: 120,
+        },
+        {
+          direction: 'outbound' as const,
+          author: 'merchant' as const,
+          body: "No problem Babatunde. We've moved you to 2:30 PM today. Drive safe.",
+          minutesAgo: 110,
+        },
+      ],
+    },
+    {
+      channel: 'instagram' as const,
+      contactName: 'Adaeze Obi',
+      contactHandle: '@adaeze_obi',
+      status: 'closed' as const,
+      unread: 0,
+      messages: [
+        {
+          direction: 'inbound' as const,
+          author: 'customer' as const,
+          body: 'What time do you close on Friday and where are you located?',
+          minutesAgo: 24 * 60,
+        },
+        {
+          direction: 'outbound' as const,
+          author: 'merchant' as const,
+          body: 'We are open until 7 PM on Friday. Studio Teni is at 14 Bishop Oluwole St, Victoria Island.',
+          minutesAgo: 23 * 60,
+        },
+      ],
+    },
+    {
+      channel: 'agent' as const,
+      contactName: 'Vela Assistant',
+      status: 'open' as const,
+      unread: 0,
+      messages: [
+        {
+          direction: 'outbound' as const,
+          author: 'merchant' as const,
+          body: 'What should I focus on today?',
+          minutesAgo: 90,
+        },
+        {
+          direction: 'outbound' as const,
+          author: 'agent' as const,
+          body: 'You have two conversations waiting for a reply and three upcoming bookings. Start with the Horizon Capital quote request in your inbox.',
+          minutesAgo: 89,
+        },
+      ],
+    },
+  ];
+
+  for (const seed of conversationSeeds) {
+    const existing = await prisma.conversation.findFirst({
+      where: {
+        merchantId: merchant.id,
+        channel: seed.channel,
+        contactName: seed.contactName,
+      },
+      select: { id: true },
+    });
+
+    const data = {
+      channel: seed.channel,
+      contactName: seed.contactName,
+      contactPhone: 'contactPhone' in seed ? seed.contactPhone : null,
+      contactEmail: 'contactEmail' in seed ? seed.contactEmail : null,
+      contactHandle: 'contactHandle' in seed ? seed.contactHandle : null,
+      subject: 'subject' in seed ? seed.subject : null,
+      status: seed.status,
+      unreadCount: seed.unread,
+    };
+
+    const conversation = existing
+      ? await prisma.conversation.update({ where: { id: existing.id }, data })
+      : await prisma.conversation.create({ data: { merchantId: merchant.id, ...data } });
+
+    await prisma.message.deleteMany({ where: { conversationId: conversation.id } });
+    for (const message of seed.messages) {
+      await prisma.message.create({
+        data: {
+          merchantId: merchant.id,
+          conversationId: conversation.id,
+          direction: message.direction,
+          author: message.author,
+          body: message.body,
+          status: message.direction === 'inbound' ? 'received' : 'sent',
+          createdAt: new Date(now.getTime() - message.minutesAgo * 60_000),
+        },
+      });
+    }
+
+    const last = seed.messages[seed.messages.length - 1];
+    await prisma.conversation.update({
+      where: { id: conversation.id },
+      data: { lastMessageAt: new Date(now.getTime() - (last?.minutesAgo ?? 0) * 60_000) },
+    });
+  }
+
   process.stdout.write(
     [
       '',
@@ -332,6 +481,7 @@ async function main(): Promise<void> {
       `  Store:    ${merchant.name} (${merchant.slug})`,
       `  Status:   ${user.status}, email verified`,
       `  Provisioned: ${provisioned?.provisionedAt ? 'yes' : 'no'}`,
+      `  Inbox:    ${conversationSeeds.length} conversations`,
       `  Outbox:   ${dispatched.processed} processed, ${dispatched.retried} retried, ${dispatched.failed} failed`,
       '',
     ].join('\n'),

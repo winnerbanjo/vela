@@ -1123,13 +1123,13 @@
         </div>
 
         <!-- Decisions Review Row -->
-        <div class="quiet-decision-panel" id="quietReviewRow" style="display:none;" onclick="openDecisionTriage()">
-          <div class="quiet-decision-header" id="quietReviewHeader" onclick="openDecisionTriage()">
+        <div class="quiet-decision-panel" id="quietReviewRow" style="display:none;" onclick="openPendingInbox()">
+          <div class="quiet-decision-header" id="quietReviewHeader" onclick="openPendingInbox()">
             <div class="quiet-decision-header-left">
               <span class="quiet-pulse-dot"></span>
-              <span id="quietReviewCountText" class="quiet-decision-title">4 decisions need your review</span>
+              <span id="quietReviewCountText" class="quiet-decision-title">Conversations need a reply</span>
             </div>
-            <button type="button" class="quiet-review-toggle-btn" id="quietReviewBtn" onclick="event.stopPropagation(); openDecisionTriage()">
+            <button type="button" class="quiet-review-toggle-btn" id="quietReviewBtn" onclick="event.stopPropagation(); openPendingInbox()">
               <span id="quietReviewBtnLabel">Review</span>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>

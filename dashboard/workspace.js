@@ -256,7 +256,7 @@ let savedInboxScrollTop = 0;
 let isReviewDropdownOpen = false;
 
 function updatePendingBadges() {
-  const pendingCount = workspace.conversations.filter(c => c.status === 'needs_approval').length;
+  const pendingCount = (workspace.conversations || []).filter(c => c.status === 'pending').length;
   
   // Sidebar nav badge
   const navBadge = document.querySelector('a[href="#inbox"] .nav-badge');
@@ -278,8 +278,9 @@ function updatePendingBadges() {
 
 
 function renderQuietReviewRow(count) {
-  const pendingDecisions = workspace.conversations.filter(c => c.status === 'needs_approval');
-  const pendingCount = typeof count === 'number' ? count : pendingDecisions.length;
+  const pendingCount = typeof count === 'number'
+    ? count
+    : (workspace.conversations || []).filter(c => c.status === 'pending').length;
   const panel = byId('quietReviewRow');
   const text = byId('quietReviewCountText');
 
@@ -288,17 +289,12 @@ function renderQuietReviewRow(count) {
   if (pendingCount === 0) {
     panel.style.display = 'none';
     isReviewDropdownOpen = false;
-    closeDecisionTriage();
     return;
   }
 
   panel.style.display = 'block';
   if (text) {
-    text.textContent = `${pendingCount} decision${pendingCount === 1 ? '' : 's'} need${pendingCount === 1 ? 's' : ''} your review`;
-  }
-
-  if (isReviewDropdownOpen) {
-    populateQuietReviewDropdown(pendingDecisions);
+    text.textContent = `${pendingCount} conversation${pendingCount === 1 ? '' : 's'} need${pendingCount === 1 ? 's' : ''} a reply`;
   }
 }
 
@@ -1046,9 +1042,14 @@ function getInitials(name) {
 // -------------------------------------------------------------
 function renderInbox() {
   const container = el('div', '', 'inbox-view-container');
-  const pendingCount = workspace.conversations.filter(c => c.status === 'needs_approval').length;
+  const conversations = workspace.conversations || [];
+  const pendingCount = conversations.filter(c => c.status === 'pending').length;
+  const unreadCount = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+  const channelCounts = { whatsapp: 0, email: 0, instagram: 0, tiktok: 0, agent: 0 };
+  for (const conv of conversations) {
+    channelCounts[conv.channel] = (channelCounts[conv.channel] || 0) + 1;
+  }
 
-  // Unified Clean Page Hero Header
   const heroBar = el('div', '', 'page-hero-header');
   heroBar.innerHTML = `
     <div class="page-hero-main">
@@ -1056,66 +1057,66 @@ function renderInbox() {
         <div class="page-hero-title-row">
           <h1 class="page-hero-title">Inbox</h1>
           ${pendingCount > 0 ? `
-            <span class="page-hero-status-pill amber" onclick="openDecisionTriage()" style="cursor:pointer;" title="Click to triage decisions">
-              ● ${pendingCount} decision${pendingCount === 1 ? '' : 's'} waiting
+            <span class="page-hero-status-pill amber" style="cursor:pointer;" onclick="setInboxFilter('pending')">
+              ● ${pendingCount} waiting for a reply
             </span>
           ` : `
             <span class="page-hero-status-pill green">✓ All clear</span>
           `}
         </div>
         <div class="page-hero-subtitle">
-          WhatsApp · Email · Instagram · TikTok
+          WhatsApp · Email · Instagram · TikTok · Agent${unreadCount ? ` · ${unreadCount} unread` : ''}
         </div>
       </div>
 
-    <div class="page-hero-actions">
-      <div class="inbox-mode-control">
-        <span class="inbox-mode-label">Mode:</span>
-        <div class="inbox-select-wrapper">
-          <select class="inbox-mode-select" onchange="setInboxMode(this.value)" aria-label="Inbox Response Mode">
-            <option value="draft" ${workspace.inboxMode === 'draft' ? 'selected' : ''}>Draft for me</option>
-            <option value="routine" ${workspace.inboxMode === 'routine' ? 'selected' : ''}>Reply to routine</option>
-            <option value="manual" ${workspace.inboxMode === 'manual' ? 'selected' : ''}>Manual handling</option>
-          </select>
-          <svg class="inbox-select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      <div class="page-hero-actions">
+        <div class="inbox-mode-control">
+          <span class="inbox-mode-label">Mode:</span>
+          <div class="inbox-select-wrapper">
+            <select class="inbox-mode-select" onchange="setInboxMode(this.value)" aria-label="Inbox Response Mode">
+              <option value="draft" ${workspace.inboxMode === 'draft' ? 'selected' : ''}>Draft for me</option>
+              <option value="routine" ${workspace.inboxMode === 'routine' ? 'selected' : ''}>Reply to routine</option>
+              <option value="manual" ${workspace.inboxMode === 'manual' ? 'selected' : ''}>Manual handling</option>
+            </select>
+            <svg class="inbox-select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </div>
         </div>
+        <a href="#apps?category=messaging" class="page-hero-btn-secondary" title="Manage messaging apps in Connected Apps">
+          <span>Channels</span>
+        </a>
       </div>
-      <a href="#apps?category=messaging" class="page-hero-btn-secondary" title="Manage messaging apps in Connected Apps">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-        <span>Channels</span>
-      </a>
     </div>
   `;
   container.append(heroBar);
 
-  // Modern Header Pill Filters
   const filterStrip = el('div', '', 'page-hero-tabs');
   filterStrip.style.marginBottom = '20px';
   filterStrip.innerHTML = `
-    <button class="page-hero-tab ${currentInboxFilter === 'all' ? 'active' : ''}" onclick="setInboxFilter('all')">All Messages (${workspace.conversations.length})</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'pending' ? 'active' : ''}" onclick="setInboxFilter('pending')">Needs Decision (${pendingCount})</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'whatsapp' ? 'active' : ''}" onclick="setInboxFilter('whatsapp')">WhatsApp (3)</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'email' ? 'active' : ''}" onclick="setInboxFilter('email')">Email (1)</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'instagram' ? 'active' : ''}" onclick="setInboxFilter('instagram')">Instagram (1)</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'tiktok' ? 'active' : ''}" onclick="setInboxFilter('tiktok')">TikTok (1)</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'all' ? 'active' : ''}" onclick="setInboxFilter('all')">All Messages (${conversations.length})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'pending' ? 'active' : ''}" onclick="setInboxFilter('pending')">Needs Reply (${pendingCount})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'whatsapp' ? 'active' : ''}" onclick="setInboxFilter('whatsapp')">WhatsApp (${channelCounts.whatsapp})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'email' ? 'active' : ''}" onclick="setInboxFilter('email')">Email (${channelCounts.email})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'instagram' ? 'active' : ''}" onclick="setInboxFilter('instagram')">Instagram (${channelCounts.instagram})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'tiktok' ? 'active' : ''}" onclick="setInboxFilter('tiktok')">TikTok (${channelCounts.tiktok})</button>
+    ${channelCounts.agent ? `<button class="page-hero-tab ${currentInboxFilter === 'agent' ? 'active' : ''}" onclick="setInboxFilter('agent')">Agent (${channelCounts.agent})</button>` : ''}
   `;
   container.append(filterStrip);
 
   const list = el('div');
-  const filtered = workspace.conversations.filter(c => {
-    if (currentInboxFilter === 'pending') return c.status === 'needs_approval';
+  const filtered = conversations.filter(c => {
+    if (currentInboxFilter === 'pending') return c.status === 'pending';
     if (currentInboxFilter !== 'all') return c.channel === currentInboxFilter;
     return true;
   });
 
-  if (filtered.length === 0) {
+  if (!filtered.length) {
     const empty = el('div', '', 'inbox-thread-card');
     empty.style.textAlign = 'center';
     empty.style.padding = '48px 20px';
     empty.innerHTML = `
       <div style="font-size:24px; margin-bottom:8px;">☕</div>
-      <div style="font-weight:700; font-size:15px; color:#161817; margin-bottom:4px;">No messages in this filter</div>
-      <p style="font-size:12.5px; color:#777; margin:0;">All client requests in this view have been reviewed or resolved.</p>
+      <div style="font-weight:700; font-size:15px; color:#161817; margin-bottom:4px;">No conversations in this view</div>
+      <p style="font-size:12.5px; color:#777; margin:0;">Messages from your connected channels will appear here.</p>
     `;
     list.append(empty);
   }
@@ -1124,84 +1125,226 @@ function renderInbox() {
     whatsapp: { name: 'WhatsApp', short: 'WA', cls: 'wa' },
     email: { name: 'Email', short: '@', cls: 'em' },
     instagram: { name: 'Instagram', short: 'IG', cls: 'ig' },
-    tiktok: { name: 'TikTok', short: 'TT', cls: 'tt' }
+    tiktok: { name: 'TikTok', short: 'TT', cls: 'tt' },
+    agent: { name: 'Agent', short: 'AI', cls: 'em' }
   };
+  const statusLabels = { open: 'Open', pending: 'Needs reply', closed: 'Closed' };
 
   for (const conv of filtered) {
     const card = el('div', '', 'inbox-thread-card');
-    const ch = channelBadges[conv.channel] || { name: conv.channel, short: conv.channel[0].toUpperCase(), cls: 'wa' };
-    const initials = getInitials(conv.sender);
-    const isPending = conv.status === 'needs_approval';
-    const isManual = conv.status === 'manual_handling';
-    const isSent = conv.status === 'sent';
-    const isRoutine = conv.status === 'routine_replied';
+    card.style.cursor = 'pointer';
+    card.onclick = () => openConversationThread(conv.id);
+    const ch = channelBadges[conv.channel] || { name: conv.channel, short: conv.channel.slice(0, 2).toUpperCase(), cls: 'wa' };
+    const status = conv.status || 'open';
+    const unread = conv.unreadCount || 0;
 
     card.innerHTML = `
       <div class="thread-header">
         <div class="thread-sender-group">
           <div class="thread-avatar">
-            ${initials}
+            ${escapeHtml(getInitials(conv.sender || conv.channel))}
             <span class="thread-channel-badge ${ch.cls}">${ch.short}</span>
           </div>
           <div>
             <div class="thread-sender-name">
-              <span>${conv.sender}</span>
-              ${conv.isQuote ? '<span class="corporate-badge">B2B Quotation</span>' : ''}
+              <span>${escapeHtml(conv.sender || 'Unknown contact')}</span>
+              ${unread ? `<span class="corporate-badge" style="background:#161817;color:#fff;">${unread} new</span>` : ''}
             </div>
-            <div class="thread-time-sub">${ch.name} · ${conv.time}</div>
+            <div class="thread-time-sub">${ch.name} · ${escapeHtml(conv.time || '')}</div>
           </div>
         </div>
 
-        <span class="thread-status-tag ${isSent ? 'sent' : isManual ? 'manual' : isRoutine ? 'routine' : 'decision'}">
-          ${isSent ? '✓ Sent' : isManual ? 'You\'re handling' : isRoutine ? 'Auto-replied' : 'Needs decision'}
+        <span class="thread-status-tag ${status === 'pending' ? 'decision' : status === 'closed' ? 'manual' : 'sent'}">
+          ${statusLabels[status] || 'Open'}
         </span>
       </div>
 
       <div class="thread-customer-quote">
-        ${conv.message}
+        ${conv.lastDirection === 'outbound' ? '<span style="font-size:11px;color:#777;">You: </span>' : ''}
+        ${escapeHtml(conv.message || 'No messages yet')}
       </div>
 
-      ${isRoutine ? `
-        <div class="thread-routine-box">
-          <div class="routine-meta-line">
-            <span class="routine-badge">✓ Auto-replied under Routine Rule</span>
-            <span class="routine-rule-tag">Hours &amp; Location Query</span>
-          </div>
-          <div class="routine-text">${conv.draftText}</div>
-        </div>
-      ` : isSent ? `
-        <div class="inline-sent-confirmation">
-          <span>✓ Sent via ${ch.name}</span>
-          <span style="font-weight:400; color:#14532d;">· Message delivered to client</span>
-        </div>
-      ` : isManual ? `
-        <div class="inline-manual-banner">
-          <span>AI replies paused for this client. Assigned to business owner.</span>
-          <button class="btn-inbox-secondary" onclick="resumeAIForConversation('${conv.id}')">Resume AI replies</button>
-        </div>
-      ` : `
-        <div class="thread-vela-action-box">
-          <div class="vela-action-meta-line">
-            <span class="vela-spark-label">✦ Proposed ${ch.name} ${conv.isQuote ? 'Quotation' : 'Reply'}</span>
-            <span class="vela-context-chip">${conv.context}</span>
-          </div>
-          <div class="vela-draft-text-body">${conv.draftText}</div>
-
-          <div class="thread-actions-row">
-            <button class="btn-inbox-primary" onclick="${conv.isQuote ? `originatingScreen='inbox'; runWorkflow('review_quote')` : `approveConversation('${conv.id}', this)`}">
-              ${conv.actionLabel}
-            </button>
-            <button class="btn-inbox-secondary" onclick="pauseAIForConversation('${conv.id}', this)">I'll handle this</button>
-            ${conv.phone ? `<a href="https://wa.me/${conv.phone.replace(/[^0-9]/g,'')}" target="_blank" class="channel-direct-link">Open in WhatsApp ↗</a>` : ''}
-          </div>
-        </div>
-      `}
+      <div style="display:flex; align-items:center; gap:10px; margin-top:10px;">
+        <button type="button" class="btn-inbox-primary" onclick="event.stopPropagation(); openConversationThread('${conv.id}')">Open conversation</button>
+        ${conv.phone ? `<a href="https://wa.me/${conv.phone.replace(/[^0-9]/g, '')}" target="_blank" class="channel-direct-link" onclick="event.stopPropagation()">Open in WhatsApp ↗</a>` : ''}
+        <span style="font-size:11px;color:#888;margin-left:auto;">${conv.email ? escapeHtml(conv.email) : conv.phone ? escapeHtml(conv.phone) : ''}</span>
+      </div>
     `;
     list.append(card);
   }
 
   container.append(list);
   return container;
+}
+
+function formatChatTime(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+}
+
+function openPendingInbox() {
+  currentInboxFilter = 'pending';
+  location.hash = 'inbox';
+  renderPage();
+}
+
+function closeConversationThread() {
+  const modal = byId('conversationThreadModal');
+  if (modal) modal.style.display = 'none';
+  window.currentThreadConversation = null;
+}
+
+async function openConversationThread(id) {
+  if (!window.VelaLive || !window.VelaLive.getConversation) {
+    notify('Live conversations are unavailable right now.');
+    return;
+  }
+
+  let modal = byId('conversationThreadModal');
+  if (!modal) {
+    modal = el('div', '', 'modal-backdrop');
+    modal.id = 'conversationThreadModal';
+    modal.style.zIndex = '120';
+    modal.onclick = event => { if (event.target === modal) closeConversationThread(); };
+    document.body.append(modal);
+  }
+  modal.style.display = 'flex';
+  modal.innerHTML = '<div class="modal-card" style="max-width:640px;width:92vw;padding:24px;">Loading conversation…</div>';
+
+  try {
+    const data = await window.VelaLive.getConversation(id);
+    renderConversationThread(data.conversation);
+    try {
+      await window.VelaLive.markConversationRead(id);
+    } catch (error) { /* read receipts are best-effort */ }
+    const summary = (workspace.conversations || []).find(conv => conv.id === id);
+    if (summary) {
+      summary.unreadCount = 0;
+      save({ conversations: workspace.conversations });
+      renderPage();
+    }
+    updatePendingBadges();
+  } catch (error) {
+    closeConversationThread();
+    notify(liveError(error));
+  }
+}
+
+function renderConversationThread(conversation) {
+  const modal = byId('conversationThreadModal');
+  if (!modal) return;
+  window.currentThreadConversation = conversation;
+
+  const channelNames = { whatsapp: 'WhatsApp', email: 'Email', instagram: 'Instagram', tiktok: 'TikTok', agent: 'Agent' };
+  const channelName = channelNames[conversation.channel] || conversation.channel;
+  const status = conversation.status || 'open';
+  const statusText = status === 'pending' ? 'Needs reply' : status === 'closed' ? 'Closed' : 'Open';
+
+  const messageRows = (conversation.messages || []).map(message => {
+    const outbound = message.direction === 'outbound';
+    const agent = message.author === 'agent';
+    const background = outbound ? '#161817' : '#fff';
+    const color = outbound ? '#fff' : '#161817';
+    const label = agent ? 'Vela' : outbound ? 'You' : conversation.contactName;
+    return `
+      <div style="display:flex; flex-direction:column; align-items:${outbound ? 'flex-end' : 'flex-start'}; margin-bottom:12px;">
+        <div style="font-size:10.5px; color:#888; margin-bottom:4px;">${escapeHtml(label)} · ${formatChatTime(message.createdAt)}</div>
+        <div style="max-width:80%; background:${background}; color:${color}; padding:10px 13px; border-radius:${outbound ? '14px 14px 4px 14px' : '14px 14px 14px 4px'}; font-size:13px; line-height:1.5; white-space:pre-wrap; border:${outbound ? 'none' : '1px solid rgba(22,24,23,0.1)'};">${escapeHtml(message.body)}</div>
+      </div>
+    `;
+  }).join('');
+
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:640px; width:92vw; max-height:88vh; padding:0; display:flex; flex-direction:column; overflow:hidden;">
+      <div style="padding:16px 18px; border-bottom:1px solid rgba(22,24,23,0.1); display:flex; align-items:center; gap:12px;">
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:15px;">${escapeHtml(conversation.contactName)}</strong>
+            <span class="thread-status-tag" style="font-size:10.5px; padding:2px 7px;">${channelName}</span>
+            <span class="thread-status-tag ${status === 'pending' ? 'decision' : status === 'closed' ? 'manual' : 'sent'}" style="font-size:10.5px; padding:2px 7px;">${statusText}</span>
+          </div>
+          <div style="font-size:11.5px; color:#666; margin-top:3px;">
+            ${escapeHtml(conversation.contactEmail || conversation.contactPhone || conversation.contactHandle || '')}
+          </div>
+        </div>
+        <button type="button" class="btn-secondary" style="font-size:11.5px;padding:5px 10px;" onclick="markConversationClosed('${conversation.id}')">
+          ${status === 'closed' ? 'Reopen' : 'Mark closed'}
+        </button>
+        <button type="button" onclick="closeConversationThread()" style="background:none;border:none;cursor:pointer;font-size:18px;line-height:1;">✕</button>
+      </div>
+
+      <div class="conversation-thread-messages" style="padding:18px; overflow-y:auto; flex:1; background:#faf9f5; min-height:220px;">
+        ${messageRows || '<div style="color:#777;font-size:13px;text-align:center;">No messages yet.</div>'}
+      </div>
+
+      <div style="padding:12px 14px; border-top:1px solid rgba(22,24,23,0.1); display:flex; gap:8px; align-items:flex-end; background:#fff;">
+        <textarea id="threadReplyInput" rows="2" placeholder="Write a reply…" style="flex:1; resize:none; padding:9px 11px; border:1px solid rgba(22,24,23,0.18); border-radius:10px; font-size:13px; font-family:inherit; max-height:120px;" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendConversationReply('${conversation.id}');}"></textarea>
+        <button type="button" id="threadSendBtn" class="btn-approve" style="height:38px;padding:0 16px;font-size:12.5px;" onclick="sendConversationReply('${conversation.id}')">Send</button>
+      </div>
+    </div>
+  `;
+
+  const body = modal.querySelector('.conversation-thread-messages');
+  if (body) body.scrollTop = body.scrollHeight;
+}
+
+async function sendConversationReply(id) {
+  const input = byId('threadReplyInput');
+  const button = byId('threadSendBtn');
+  const body = (input && input.value || '').trim();
+  if (!body) return;
+  if (!window.VelaLive || !window.VelaLive.sendMessage) {
+    notify('Live messaging is unavailable right now.');
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = 'Sending…'; }
+
+  try {
+    const result = await window.VelaLive.sendMessage(id, body, 'merchant');
+    const conversation = window.currentThreadConversation;
+    if (conversation) {
+      conversation.messages = conversation.messages || [];
+      conversation.messages.push(result.message);
+      conversation.lastMessage = result.message;
+      conversation.lastMessageAt = result.message.createdAt;
+      renderConversationThread(conversation);
+    }
+    const summary = (workspace.conversations || []).find(conv => conv.id === id);
+    if (summary) {
+      summary.message = body;
+      summary.time = 'Just now';
+      summary.status = 'open';
+      summary.lastDirection = 'outbound';
+      save({ conversations: workspace.conversations });
+    }
+    updatePendingBadges();
+    renderPage();
+    notify('Reply sent.');
+  } catch (error) {
+    notify(liveError(error));
+    if (button) { button.disabled = false; button.textContent = 'Send'; }
+  }
+}
+
+async function markConversationClosed(id) {
+  if (!window.VelaLive || !window.VelaLive.setConversationStatus) {
+    notify('Live messaging is unavailable right now.');
+    return;
+  }
+  const current = (workspace.conversations || []).find(conv => conv.id === id);
+  const next = current && current.status === 'closed' ? 'open' : 'closed';
+  try {
+    await window.VelaLive.setConversationStatus(id, next);
+    if (current) {
+      current.status = next;
+      save({ conversations: workspace.conversations });
+    }
+    closeConversationThread();
+    notify(next === 'closed' ? 'Conversation closed.' : 'Conversation reopened.');
+    renderPage();
+  } catch (error) {
+    notify(liveError(error));
+  }
 }
 
 // -------------------------------------------------------------
@@ -3434,6 +3577,166 @@ function renderPage() {
 // -------------------------------------------------------------
 // SALES INTELLIGENCE & DEMAND GENERATION ENGINE
 // -------------------------------------------------------------
+
+function agentReplyFor(text) {
+  const lower = text.toLowerCase();
+  const pending = (workspace.conversations || []).filter(conv => conv.status === 'pending');
+  const unread = (workspace.conversations || []).reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+
+  if (lower.includes('inbox') || lower.includes('message') || lower.includes('reply')) {
+    if (!pending.length) return 'Your inbox is clear — no conversations are waiting for a reply.';
+    const names = pending.slice(0, 3).map(conv => conv.sender).join(', ');
+    return `You have ${pending.length} conversation${pending.length === 1 ? '' : 's'} waiting for a reply${unread ? ` and ${unread} unread message${unread === 1 ? '' : 's'}` : ''}: ${names}. Open Inbox → Needs Reply to answer them.`;
+  }
+
+  if (lower.includes('booking') || lower.includes('schedule') || lower.includes('agenda')) {
+    const upcoming = (workspace.bookingsList || []).slice(0, 3);
+    if (!upcoming.length) return 'There are no bookings in the next 30 days yet.';
+    return `Your next bookings are ${upcoming.map(booking => `${booking.clientName} — ${booking.serviceName} (${booking.dateSlot})`).join('; ')}.`;
+  }
+
+  if (lower.includes('money') || lower.includes('revenue') || lower.includes('invoice') || lower.includes('paid')) {
+    const invoices = (workspace.invoicesList || []).filter(invoice => invoice.status !== 'Void');
+    const total = invoices.reduce((sum, invoice) => sum + invoice.total, 0);
+    const paid = invoices.reduce((sum, invoice) => sum + invoice.paid, 0);
+    const outstanding = invoices.reduce((sum, invoice) => sum + invoice.balance, 0);
+    return `You have invoiced ₦${total.toLocaleString()}, collected ₦${paid.toLocaleString()}, and ₦${outstanding.toLocaleString()} is still outstanding across ${invoices.length} invoice${invoices.length === 1 ? '' : 's'}.`;
+  }
+
+  if (lower.includes('service') || lower.includes('price') || lower.includes('catalogue')) {
+    const active = (workspace.servicesList || []).filter(service => service.status === 'active');
+    if (!active.length) return 'You have no active services yet. Add one from the Services screen.';
+    return `Your active services are ${active.map(service => `${service.name} (₦${service.price.toLocaleString()})`).join(', ')}.`;
+  }
+
+  if (lower.includes('focus') || lower.includes('today') || lower.includes('priorit')) {
+    const next = (workspace.bookingsList || [])[0];
+    const parts = [];
+    if (pending.length) parts.push(`reply to ${pending.length} waiting conversation${pending.length === 1 ? '' : 's'}`);
+    if (next) parts.push(`prepare for ${next.clientName} at ${next.dateSlot}`);
+    return parts.length
+      ? `Today, ${parts.join(' and then ')}.`
+      : 'Your inbox is clear and there are no upcoming bookings, so it is a good time to add services or publish website updates.';
+  }
+
+  return 'I can see your live workspace. Ask me about bookings, services, money, or your inbox and I will pull the current numbers.';
+}
+
+async function openAgentChat(text) {
+  if (!window.VelaLive || !window.VelaLive.createConversation || !window.VelaLive.sendMessage) {
+    notify('The agent is unavailable right now.');
+    return;
+  }
+
+  page.hidden = true;
+  byId('homeView').style.display = 'none';
+  byId('chatView').style.display = 'flex';
+  byId('chatTaskTitle').innerText = 'Vela Assistant';
+  const container = byId('chatContainer');
+  container.innerHTML = '<div style="color:#777;font-size:13px;padding:8px 0;">Saving your message…</div>';
+
+  try {
+    let conversationId = workspace.agentConversationId;
+    if (!conversationId) {
+      const created = await window.VelaLive.createConversation({
+        channel: 'agent',
+        contactName: 'Vela Assistant',
+        message: text
+      });
+      conversationId = created.conversation.id;
+      workspace.agentConversationId = conversationId;
+      workspace.conversations = [created.conversation].concat(workspace.conversations || []);
+    } else {
+      await window.VelaLive.sendMessage(conversationId, text, 'merchant');
+    }
+
+    const reply = agentReplyFor(text);
+    await window.VelaLive.sendMessage(conversationId, reply, 'agent');
+    const data = await window.VelaLive.getConversation(conversationId);
+    renderAgentChat(data.conversation);
+    updateAgentConversationSummary(data.conversation);
+  } catch (error) {
+    notify(liveError(error));
+    startFreshTask();
+  }
+}
+
+function updateAgentConversationSummary(conversation) {
+  const conversations = workspace.conversations || [];
+  const existing = conversations.find(item => item.id === conversation.id);
+  const last = conversation.messages && conversation.messages[conversation.messages.length - 1];
+  const summary = {
+    id: conversation.id,
+    channel: 'agent',
+    sender: conversation.contactName,
+    status: conversation.status,
+    unreadCount: conversation.unreadCount || 0,
+    lastMessageAt: conversation.lastMessageAt,
+    time: 'Just now',
+    message: last ? last.body : '',
+    lastDirection: last ? last.direction : 'outbound'
+  };
+  if (existing) Object.assign(existing, summary);
+  else conversations.unshift(summary);
+  workspace.conversations = conversations;
+  save({ conversations, agentConversationId: conversation.id });
+  updatePendingBadges();
+}
+
+function renderAgentChat(conversation) {
+  const container = byId('chatContainer');
+  if (!container) return;
+  container.innerHTML = '';
+
+  for (const message of conversation.messages || []) {
+    const block = el('div', '', 'msg-block');
+    const time = formatChatTime(message.createdAt);
+    if (message.author === 'merchant') {
+      block.innerHTML = `
+        <div class="msg-sender-line"><div class="user-avatar">U</div><span>You · ${time}</span></div>
+        <div class="msg-bubble user-msg">${escapeHtml(message.body)}</div>
+      `;
+    } else {
+      block.innerHTML = `
+        <div class="msg-sender-line"><span class="ai-badge">AI</span><span>Vela · ${time}</span></div>
+        <div class="msg-bubble">${escapeHtml(message.body)}</div>
+      `;
+    }
+    container.append(block);
+  }
+
+  const scrollArea = document.querySelector('.chat-scroll-area');
+  if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
+}
+
+// The inline dashboard script owns the composer listeners; override the global
+// resolver so recognised commands still route to their workflows and everything
+// else becomes a stored agent conversation.
+window.handleUserInput = function handleUserInput(text) {
+  const lower = text.toLowerCase();
+  const destination = ['settings', 'bookings', 'clients', 'website', 'gallery', 'money', 'services', 'inbox', 'apps'].find(name => lower === name || lower === 'open ' + name || lower === 'show ' + name);
+  if (destination) { location.hash = destination; return; }
+  if (!lower.includes('quote') && (lower.includes('deposit') || lower.includes('invoice'))) {
+    location.hash = 'money';
+    return;
+  }
+  if (lower.includes('customer') || lower.includes('find me') || lower.includes('campaign') || lower.includes('find')) {
+    window.runFindCustomersFlow();
+  } else if (lower.includes('fill') || lower.includes('slot')) {
+    window.runWorkflow('fill_slots');
+  } else if (lower.includes('quote') || lower.includes('amaka')) {
+    window.runWorkflow('wedding_quote');
+  } else if (lower.includes('friday') || lower.includes('shoot')) {
+    window.runWorkflow('friday_shoot');
+  } else if (lower.includes('walk-in') || lower.includes('walk in')) {
+    window.runWorkflow('walk_in');
+  } else {
+    void openAgentChat(text);
+  }
+};
+
+window.openAgentChat = openAgentChat;
+
 
 function enterAgent() {
   originatingScreen = 'agent';

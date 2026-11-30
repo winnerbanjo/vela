@@ -52,6 +52,16 @@
     return { open: 'Open', paid: 'Paid', void: 'Void' }[status] || 'Open';
   }
 
+  function relativeTime(iso) {
+    var date = new Date(iso);
+    var seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+    if (seconds < 60) return 'Just now';
+    if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+    if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
+    if (seconds < 7 * 86400) return Math.floor(seconds / 86400) + 'd ago';
+    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  }
+
   function storeTrade(trade) {
     if (trade === 'photography' || trade === 'videography') return 'photographer';
     return trade || 'barber';
@@ -74,14 +84,16 @@
       A.request('/api/services?includeArchived=true'),
       A.request('/api/bookings?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to)),
       A.request('/api/staff'),
-      A.request('/api/invoices?limit=100')
+      A.request('/api/invoices?limit=100'),
+      A.request('/api/conversations?limit=100')
     ]);
     return {
       merchant: results[0].merchant,
       services: results[1].services || [],
       bookings: results[2].bookings || [],
       staff: results[3].staff || [],
-      invoices: results[4].invoices || []
+      invoices: results[4].invoices || [],
+      conversations: results[5].conversations || []
     };
   }
 
@@ -146,6 +158,27 @@
       };
     });
 
+    var conversationsList = data.conversations.map(function (conversation) {
+      return {
+        id: conversation.id,
+        channel: conversation.channel,
+        sender: conversation.contactName,
+        phone: conversation.contactPhone || '',
+        email: conversation.contactEmail || '',
+        handle: conversation.contactHandle || '',
+        subject: conversation.subject || '',
+        status: conversation.status,
+        unreadCount: conversation.unreadCount || 0,
+        lastMessageAt: conversation.lastMessageAt,
+        time: relativeTime(conversation.lastMessageAt),
+        message: conversation.lastMessage ? conversation.lastMessage.body : '',
+        lastDirection: conversation.lastMessage ? conversation.lastMessage.direction : 'inbound'
+      };
+    });
+    var agentConversation = conversationsList.find(function (conversation) {
+      return conversation.channel === 'agent';
+    });
+
     return {
       name: merchant.name,
       slug: merchant.slug,
@@ -164,6 +197,8 @@
       servicesList: servicesList,
       bookingsList: bookingsList,
       invoicesList: invoicesList,
+      conversations: conversationsList,
+      agentConversationId: agentConversation ? agentConversation.id : null,
       staffList: data.staff.map(function (member) {
         return { id: member.id, name: member.name, role: member.role };
       })
@@ -186,6 +221,27 @@
       },
       createWalkIn: function (booking) {
         return A.request('/api/bookings/walk-in', { method: 'POST', body: booking });
+      },
+      getConversation: function (id) {
+        return A.request('/api/conversations/' + encodeURIComponent(id));
+      },
+      createConversation: function (conversation) {
+        return A.request('/api/conversations', { method: 'POST', body: conversation });
+      },
+      sendMessage: function (id, body, author) {
+        return A.request('/api/conversations/' + encodeURIComponent(id) + '/messages', {
+          method: 'POST',
+          body: { body: body, author: author || 'merchant' }
+        });
+      },
+      markConversationRead: function (id) {
+        return A.request('/api/conversations/' + encodeURIComponent(id) + '/read', { method: 'POST' });
+      },
+      setConversationStatus: function (id, status) {
+        return A.request('/api/conversations/' + encodeURIComponent(id), {
+          method: 'PATCH',
+          body: { status: status }
+        });
       },
       setServiceArchived: function (id, archived) {
         return A.request('/api/services/' + encodeURIComponent(id) + '/' + (archived ? 'archive' : 'restore'), {

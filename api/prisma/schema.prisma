@@ -61,6 +61,39 @@ enum HoldStatus {
   released
 }
 
+enum ConversationChannel {
+  whatsapp
+  email
+  instagram
+  tiktok
+  agent
+}
+
+enum ConversationStatus {
+  open
+  pending
+  closed
+}
+
+enum MessageDirection {
+  inbound
+  outbound
+}
+
+enum MessageAuthor {
+  customer
+  merchant
+  agent
+}
+
+enum MessageStatus {
+  received
+  queued
+  sent
+  delivered
+  failed
+}
+
 enum BookingStatus {
   confirmed
   cancelled
@@ -185,6 +218,8 @@ model Merchant {
   invoices             Invoice[]
   jobs                 Job[]
   intakeTemplates      IntakeTemplate[]
+  conversations        Conversation[]
+  messages             Message[]
 
   @@map("merchants")
 }
@@ -815,4 +850,52 @@ model LedgerEntry {
 
   @@index([merchantId, createdAt(sort: Desc)])
   @@map("ledger_entries")
+}
+
+// A channel thread. `unreadCount` is a cache of inbound messages the merchant
+// has not opened yet; it is only changed by the read endpoint and inbound
+// message creation.
+model Conversation {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId    String             @map("merchant_id") @db.Uuid
+  channel       ConversationChannel
+  contactName   String             @map("contact_name") @db.VarChar(120)
+  contactHandle String?            @map("contact_handle") @db.VarChar(120)
+  contactPhone  String?            @map("contact_phone") @db.VarChar(32)
+  contactEmail  String?            @map("contact_email") @db.VarChar(320)
+  subject       String?            @db.VarChar(200)
+  status        ConversationStatus @default(open)
+  unreadCount   Int                @default(0) @map("unread_count")
+  lastMessageAt DateTime           @default(now()) @map("last_message_at") @db.Timestamptz(6)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  merchant Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([merchantId, lastMessageAt(sort: Desc)])
+  @@index([merchantId, status])
+  @@map("conversations")
+}
+
+// Provider message ids are unique per merchant so a webhook replay cannot
+// append the same customer message twice. Null ids are allowed for messages
+// written by the dashboard.
+model Message {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId     String           @map("merchant_id") @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  direction      MessageDirection
+  author         MessageAuthor
+  body           String           @db.VarChar(4000)
+  status         MessageStatus    @default(received)
+  providerId     String?          @map("provider_id") @db.VarChar(200)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant     Merchant     @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([merchantId, providerId])
+  @@index([merchantId, conversationId, createdAt])
+  @@map("messages")
 }

@@ -26,6 +26,8 @@ const TABLES = [
   'login_attempts',
   'portfolio_items',
   'services',
+  'messages',
+  'conversations',
   'otp_codes',
   'sessions',
   'users',
