@@ -1078,23 +1078,23 @@
       
       <!-- Mobile Bar -->
       <div class="mobile-bar">
-        <div class="mobile-bar-group">
         <button class="menu-toggle-btn" id="openSidebarBtn" aria-label="Open navigation">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
         </button>
-        <button type="button" class="notify-btn js-notify-toggle" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-          <span class="notify-badge js-notify-badge" hidden>0</span>
-        </button>
-        </div>
         <a href="#agent" class="brand-logo-wrap" style="text-decoration:none;" onclick="startFreshTask()">
           <img src="/assets/vela-logo-black-opt.png" alt="vela" class="brand-logo-img">
           <span class="ai-badge">AI</span>
         </a>
-        <a href="#inbox" class="mobile-inbox-btn" aria-label="Inbox">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-          <span class="mobile-inbox-badge" id="mobileInboxBadge">4</span>
-        </a>
+        <div class="mobile-bar-group">
+          <button type="button" class="notify-btn js-notify-toggle" aria-label="Notifications" aria-expanded="false" aria-controls="notificationPanel">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            <span class="notify-badge js-notify-badge" hidden>0</span>
+          </button>
+          <a href="#inbox" class="mobile-inbox-btn" aria-label="Inbox">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            <span class="mobile-inbox-badge" id="mobileInboxBadge">4</span>
+          </a>
+        </div>
       </div>
 
       <!-- State 1: Home View -->
