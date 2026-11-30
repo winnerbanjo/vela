@@ -244,6 +244,222 @@ function notify(message) {
   notify.timer = setTimeout(() => { if (status) status.remove(); }, 3500);
 }
 
+// -------------------------------------------------------------
+// APP DIALOGS (accessible replacement for alert / confirm / prompt)
+// -------------------------------------------------------------
+let activeAppDialog = null;
+
+function ensureDialogRoot() {
+  let root = byId('appDialogRoot');
+  if (!root) {
+    root = el('div', '', 'app-dialog-backdrop');
+    root.id = 'appDialogRoot';
+    root.hidden = true;
+    root.addEventListener('mousedown', event => {
+      if (event.target === root) closeAppDialog(null);
+    });
+    document.body.append(root);
+  }
+  return root;
+}
+
+function closeAppDialog(result) {
+  const dialog = activeAppDialog;
+  if (!dialog) return;
+  activeAppDialog = null;
+  document.removeEventListener('keydown', dialog.onKeyDown);
+  dialog.root.hidden = true;
+  dialog.root.replaceChildren();
+  document.body.classList.remove('dialog-open');
+  if (dialog.previousFocus && typeof dialog.previousFocus.focus === 'function') {
+    dialog.previousFocus.focus();
+  }
+  dialog.resolve(result);
+}
+
+function appDialog(options) {
+  const config = Object.assign({
+    title: '',
+    message: '',
+    fields: [],
+    confirmLabel: 'Confirm',
+    cancelLabel: 'Cancel',
+    destructive: false,
+    hideCancel: false,
+    validate: null
+  }, options || {});
+
+  if (activeAppDialog) closeAppDialog(null);
+
+  return new Promise(resolve => {
+    const root = ensureDialogRoot();
+    root.hidden = false;
+    root.replaceChildren();
+    document.body.classList.add('dialog-open');
+
+    const card = el('div', '', 'app-dialog');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-labelledby', 'appDialogTitle');
+
+    const heading = el('h2', config.title || 'Confirm', 'app-dialog-title');
+    heading.id = 'appDialogTitle';
+    card.append(heading);
+
+    if (config.message) card.append(el('p', config.message, 'app-dialog-message'));
+
+    const form = el('form', '', 'app-dialog-form');
+    const inputs = {};
+
+    config.fields.forEach(field => {
+      const wrap = el('label', '', 'app-dialog-field');
+      wrap.append(document.createTextNode(field.label || field.name));
+
+      let input;
+      if (field.type === 'textarea') {
+        input = el('textarea');
+        input.rows = field.rows || 3;
+      } else if (field.type === 'select') {
+        input = el('select');
+        (field.options || []).forEach(option => {
+          const node = el('option', option.label, null);
+          node.value = option.value;
+          input.append(node);
+        });
+      } else {
+        input = el('input');
+        input.type = field.type || 'text';
+      }
+
+      input.name = field.name;
+      if (field.value !== undefined && field.value !== null) input.value = String(field.value);
+      if (field.placeholder) input.placeholder = field.placeholder;
+      if (field.required) input.required = true;
+      if (field.min !== undefined) input.min = field.min;
+      if (field.max !== undefined) input.max = field.max;
+      if (field.step !== undefined) input.step = field.step;
+      if (field.maxLength) input.maxLength = field.maxLength;
+      if (field.autocomplete) input.autocomplete = field.autocomplete;
+
+      wrap.append(input);
+      if (field.help) wrap.append(el('span', field.help, 'app-dialog-help'));
+      form.append(wrap);
+      inputs[field.name] = input;
+    });
+
+    const error = el('p', '', 'app-dialog-error');
+    error.hidden = true;
+    form.append(error);
+
+    const actions = el('div', '', 'app-dialog-actions');
+
+    if (!config.hideCancel) {
+      const cancel = el('button', config.cancelLabel || 'Cancel', 'app-dialog-cancel');
+      cancel.type = 'button';
+      cancel.addEventListener('click', () => closeAppDialog(null));
+      actions.append(cancel);
+    }
+
+    const confirm = el('button', config.confirmLabel || 'Confirm', 'app-dialog-confirm' + (config.destructive ? ' destructive' : ''));
+    confirm.type = 'submit';
+    actions.append(confirm);
+    form.append(actions);
+    card.append(form);
+    root.append(card);
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const values = {};
+      config.fields.forEach(field => { values[field.name] = inputs[field.name].value; });
+      if (typeof config.validate === 'function') {
+        const problem = config.validate(values);
+        if (problem) {
+          error.textContent = problem;
+          error.hidden = false;
+          return;
+        }
+      }
+      closeAppDialog(config.fields.length ? values : true);
+    });
+
+    const onKeyDown = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeAppDialog(null);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = card.querySelectorAll('button, input, select, textarea, [href]');
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    activeAppDialog = {
+      root,
+      resolve,
+      onKeyDown,
+      previousFocus: document.activeElement
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    const firstField = config.fields.length ? inputs[config.fields[0].name] : confirm;
+    requestAnimationFrame(() => {
+      if (firstField) firstField.focus();
+      if (firstField && firstField.select && firstField.tagName === 'INPUT') firstField.select();
+    });
+  });
+}
+
+function appAlert(message, options) {
+  return appDialog(Object.assign({
+    title: 'Heads up',
+    message,
+    confirmLabel: 'Got it',
+    hideCancel: true
+  }, options || {}));
+}
+
+function appConfirm(message, options) {
+  return appDialog(Object.assign({
+    title: 'Please confirm',
+    message,
+    confirmLabel: 'Confirm'
+  }, options || {})).then(result => result === true);
+}
+
+function appPrompt(message, options) {
+  const settings = options || {};
+  return appDialog({
+    title: settings.title || 'Enter a value',
+    message: settings.message || '',
+    confirmLabel: settings.confirmLabel || 'Save',
+    cancelLabel: settings.cancelLabel || 'Cancel',
+    destructive: Boolean(settings.destructive),
+    fields: [{
+      name: 'value',
+      label: settings.label || message,
+      type: settings.type || 'text',
+      value: settings.value,
+      placeholder: settings.placeholder,
+      required: settings.required !== false,
+      min: settings.min,
+      max: settings.max,
+      step: settings.step,
+      maxLength: settings.maxLength,
+      help: settings.help
+    }],
+    validate: settings.validate
+  }).then(result => (result ? result.value : null));
+}
+
 function el(tag, text, className) {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -1795,15 +2011,30 @@ function renderServices() {
 }
 
 async function openAddServiceModal() {
-  const name = prompt('Enter new service name:');
-  if (!name || !name.trim()) return;
-  const price = parseInt(prompt('Enter price in Naira (e.g. 12000):', '12000'), 10);
-  if (!Number.isFinite(price) || price <= 0) {
-    notify('Enter a valid price in Naira.');
-    return;
-  }
-  const depositInput = parseInt(prompt('Enter required deposit in Naira (e.g. 2000):', '2000'), 10);
-  const deposit = Math.max(0, Math.min(Number.isFinite(depositInput) ? depositInput : 0, price));
+  const values = await appDialog({
+    title: 'Add a service',
+    message: 'Create a bookable service for this workspace.',
+    confirmLabel: 'Add service',
+    fields: [
+      { name: 'name', label: 'Service name', placeholder: 'Signature haircut', required: true, maxLength: 120 },
+      { name: 'price', label: 'Price (₦)', type: 'number', min: 1, step: 1, value: 12000, required: true },
+      { name: 'deposit', label: 'Deposit (₦)', type: 'number', min: 0, step: 1, value: 2000, required: true },
+      { name: 'duration', label: 'Duration (minutes)', type: 'number', min: 5, step: 5, value: 45, required: true }
+    ],
+    validate: input => {
+      const price = parseInt(input.price, 10);
+      if (!Number.isFinite(price) || price <= 0) return 'Enter a valid price in Naira.';
+      const deposit = parseInt(input.deposit, 10);
+      if (!Number.isFinite(deposit) || deposit < 0 || deposit > price) return 'Deposit must be between ₦0 and the price.';
+      const duration = parseInt(input.duration, 10);
+      if (!Number.isFinite(duration) || duration < 5) return 'Duration must be at least 5 minutes.';
+      return null;
+    }
+  });
+  if (!values) return;
+  const name = values.name;
+  const price = parseInt(values.price, 10);
+  const deposit = parseInt(values.deposit, 10);
 
   if (!window.VelaLive || !window.VelaLive.createService) {
     notify('Live services are unavailable right now.');
@@ -1813,7 +2044,7 @@ async function openAddServiceModal() {
     await window.VelaLive.createService({
       name: name.trim(),
       description: 'Professional studio service tailored to client requirements.',
-      durationMinutes: 45,
+      durationMinutes: parseInt(values.duration, 10),
       bufferMinutes: 15,
       priceKobo: price * 100,
       depositKobo: deposit * 100
@@ -1833,22 +2064,31 @@ async function editService(id) {
     return;
   }
 
-  const name = prompt('Service name:', svc.name);
-  if (!name || !name.trim()) return;
-  const priceRaw = prompt('Price in Naira:', String(svc.price));
-  const price = parseInt(priceRaw, 10);
-  if (!Number.isFinite(price) || price <= 0) {
-    notify('Enter a valid price in Naira.');
-    return;
-  }
-  const depositRaw = prompt('Required deposit in Naira:', String(svc.deposit));
-  const deposit = Math.max(0, Math.min(Number.isFinite(parseInt(depositRaw, 10)) ? parseInt(depositRaw, 10) : 0, price));
-  const durationRaw = prompt('Duration in minutes:', String(svc.duration));
-  const duration = parseInt(durationRaw, 10);
-  if (!Number.isFinite(duration) || duration < 5) {
-    notify('Duration must be at least 5 minutes.');
-    return;
-  }
+  const values = await appDialog({
+    title: 'Edit service',
+    message: 'Update the details clients see when they book this service.',
+    confirmLabel: 'Save changes',
+    fields: [
+      { name: 'name', label: 'Service name', value: svc.name, required: true, maxLength: 120 },
+      { name: 'price', label: 'Price (₦)', type: 'number', min: 1, step: 1, value: svc.price, required: true },
+      { name: 'deposit', label: 'Deposit (₦)', type: 'number', min: 0, step: 1, value: svc.deposit, required: true },
+      { name: 'duration', label: 'Duration (minutes)', type: 'number', min: 5, step: 5, value: svc.duration, required: true }
+    ],
+    validate: input => {
+      const price = parseInt(input.price, 10);
+      if (!Number.isFinite(price) || price <= 0) return 'Enter a valid price in Naira.';
+      const deposit = parseInt(input.deposit, 10);
+      if (!Number.isFinite(deposit) || deposit < 0 || deposit > price) return 'Deposit must be between ₦0 and the price.';
+      const duration = parseInt(input.duration, 10);
+      if (!Number.isFinite(duration) || duration < 5) return 'Duration must be at least 5 minutes.';
+      return null;
+    }
+  });
+  if (!values) return;
+  const name = values.name;
+  const price = parseInt(values.price, 10);
+  const deposit = parseInt(values.deposit, 10);
+  const duration = parseInt(values.duration, 10);
 
   try {
     await window.VelaLive.updateService(id, {
@@ -2072,7 +2312,14 @@ async function addPortfolioLook() {
     notify('Please confirm client permission before publishing.');
     return;
   }
-  const imageUrl = (prompt('Public HTTPS image URL:', 'https://') || '').trim();
+  const imageUrl = ((await appPrompt('Enter the public image URL for this look.', {
+    title: 'Add a look to the gallery',
+    label: 'Public HTTPS image URL',
+    type: 'url',
+    value: 'https://',
+    placeholder: 'https://cdn.example.com/look.jpg',
+    confirmLabel: 'Add to lookbook'
+  })) || '').trim();
   if (!/^https:\/\//i.test(imageUrl)) {
     notify('Use a public HTTPS image URL.');
     return;
@@ -3102,7 +3349,13 @@ async function rescheduleBooking(apiId) {
   const suggested = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const pad = value => String(value).padStart(2, '0');
   const defaultValue = `${suggested.getFullYear()}-${pad(suggested.getMonth() + 1)}-${pad(suggested.getDate())}T10:00`;
-  const value = prompt('New date and time (YYYY-MM-DDTHH:mm):', defaultValue);
+  const value = await appPrompt('Choose the new date and time for this booking.', {
+    title: 'Reschedule booking',
+    label: 'New date and time',
+    type: 'datetime-local',
+    value: defaultValue,
+    confirmLabel: 'Reschedule'
+  });
   if (!value) return;
   const startsAt = new Date(value);
   if (Number.isNaN(startsAt.getTime()) || startsAt <= new Date()) {
@@ -3124,8 +3377,16 @@ async function cancelBooking(apiId) {
     notify('Live bookings are unavailable right now.');
     return;
   }
-  if (!confirm('Cancel this booking? The slot will be released immediately.')) return;
-  const reason = prompt('Reason (optional):', '') || '';
+  const result = await appDialog({
+    title: 'Cancel this booking?',
+    message: 'The slot will be released immediately and the client will be notified. This cannot be undone.',
+    confirmLabel: 'Cancel booking',
+    cancelLabel: 'Keep booking',
+    destructive: true,
+    fields: [{ name: 'reason', label: 'Reason (optional)', type: 'textarea', required: false, rows: 2, placeholder: 'Client asked to move to next week' }]
+  });
+  if (!result) return;
+  const reason = result.reason || '';
   try {
     await window.VelaLive.cancelBooking(apiId, reason.trim());
     notify('Booking cancelled and slot released.');
@@ -3706,7 +3967,12 @@ function renderStaff() {
       };
       const removeButton = card.querySelector('[data-remove-staff]');
       removeButton.onclick = async () => {
-        if (!window.confirm(`Remove ${member.name} from this workspace? They will be signed out immediately.`)) return;
+        const confirmed = await appConfirm(`${member.name} will be signed out immediately and lose access to this workspace. Their bookings and history stay intact.`, {
+          title: `Remove ${member.name}?`,
+          confirmLabel: 'Remove staff member',
+          destructive: true
+        });
+        if (!confirmed) return;
         removeButton.disabled = true;
         try {
           await window.VelaLive.removeStaff(member.id);
@@ -7599,12 +7865,29 @@ function submitInlineReplaceKey(appId) {
 }
 
 function showSecretRotationModal(appId) {
-  alert(`Signing Secret Rotation Instructions for ${appId.toUpperCase()}:\n\n1. In your ${appId} dashboard, generate a secondary signing secret.\n2. In Vela Manage, enter the secondary secret.\n3. Vela will accept events signed with either secret during the rotation window.\n4. Deactivate the old secret in your provider dashboard once verified.`);
+  appAlert(`1. In your ${appId} dashboard, generate a secondary signing secret.\n2. In Vela Manage, enter the secondary secret.\n3. Vela accepts events signed with either secret during the rotation window.\n4. Deactivate the old secret in your provider dashboard once verified.`, {
+    title: 'Signing secret rotation',
+    confirmLabel: 'Got it'
+  });
 }
 
-function switchCalendarStaffPrompt(appId) {
-  const choice = prompt('Assign calendar to:\n1 - Dele (Chair 1)\n2 - Segun (Chair 2)', '1');
-  const staff = (choice === '2') ? 'Segun (Chair 2)' : 'Dele (Chair 1)';
+async function switchCalendarStaffPrompt(appId) {
+  const values = await appDialog({
+    title: 'Assign this calendar',
+    message: 'Choose which staff member owns the synced calendar.',
+    confirmLabel: 'Assign calendar',
+    fields: [{
+      name: 'assignedStaff',
+      label: 'Calendar owner',
+      type: 'select',
+      options: [
+        { value: 'Dele (Chair 1)', label: 'Dele (Chair 1)' },
+        { value: 'Segun (Chair 2)', label: 'Segun (Chair 2)' }
+      ]
+    }]
+  });
+  if (!values) return;
+  const staff = values.assignedStaff || 'Dele (Chair 1)';
   const apps = getAppsState();
   if (apps[appId]) {
     if (!apps[appId].config) apps[appId].config = {};
@@ -7658,10 +7941,13 @@ function confirmDisconnectWithExplanation(appId) {
   const app = apps[appId];
   if (!app) return;
 
-  const msg = `Disconnect ${app.name}?\n\n• Future automated actions will stop.\n• Pending payments and scheduled bookings will still be honored.\n• Historical receipts, booking records and client profiles remain untouched.\n\nDo you wish to disconnect ${app.name}?`;
-  if (confirm(msg)) {
-    disconnectAppPrompt(appId);
-  }
+  appConfirm(`• Future automated actions will stop.\n• Pending payments and scheduled bookings will still be honored.\n• Historical receipts, booking records and client profiles remain untouched.`, {
+    title: `Disconnect ${app.name}?`,
+    confirmLabel: 'Disconnect app',
+    destructive: true
+  }).then(confirmed => {
+    if (confirmed) disconnectAppPrompt(appId);
+  });
 }
 
 function returnToAgentTask(returnTask) {
