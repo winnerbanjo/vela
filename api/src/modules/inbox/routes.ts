@@ -5,6 +5,7 @@ import type { AppConfig } from '../../platform/config.js';
 import { createAuthGuards } from '../../platform/auth.js';
 import { writeAudit } from '../../platform/audit.js';
 import { NotFoundError } from '../../platform/errors.js';
+import { createNotification } from '../notifications/create.js';
 
 /**
  * Inbox conversations and messages. Mounted at /api/conversations.
@@ -239,11 +240,23 @@ export const inboxRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (app
     const merchantId = request.auth?.merchantId as string;
     const id = idSchema.parse(request.params.id);
     const body = patchSchema.parse(request.body);
-    await findConversation(merchantId, id);
+    const current = await findConversation(merchantId, id);
 
-    const updated = await app.db.conversation.update({
-      where: { id },
-      data: { ...(body.status ? { status: body.status } : {}) },
+    const updated = await app.db.$transaction(async (tx) => {
+      const conversation = await tx.conversation.update({
+        where: { id },
+        data: { ...(body.status ? { status: body.status } : {}) },
+      });
+      if (body.status === 'pending' && current.status !== 'pending') {
+        await createNotification(tx, {
+          merchantId,
+          type: 'inbox',
+          title: `${current.contactName} is waiting for a reply`,
+          body: `A ${current.channel} conversation needs your response.`,
+          href: '/dashboard#inbox',
+        });
+      }
+      return conversation;
     });
     return { conversation: { id: updated.id, status: updated.status } };
   });

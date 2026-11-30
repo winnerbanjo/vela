@@ -1441,13 +1441,6 @@ function renderInbox() {
       <div class="page-hero-title-group">
         <div class="page-hero-title-row">
           <h1 class="page-hero-title">Inbox</h1>
-          ${pendingCount > 0 ? `
-            <span class="page-hero-status-pill amber" style="cursor:pointer;" onclick="setInboxFilter('pending')">
-              ● ${pendingCount} waiting for a reply
-            </span>
-          ` : `
-            <span class="page-hero-status-pill green">✓ All clear</span>
-          `}
         </div>
         <div class="page-hero-subtitle">
           WhatsApp · Email · Instagram · TikTok · Agent${unreadCount ? ` · ${unreadCount} unread` : ''}
@@ -1513,14 +1506,12 @@ function renderInbox() {
     tiktok: { name: 'TikTok', short: 'TT', cls: 'tt' },
     agent: { name: 'Agent', short: 'AI', cls: 'em' }
   };
-  const statusLabels = { open: 'Open', pending: 'Needs reply', closed: 'Closed' };
 
   for (const conv of filtered) {
     const card = el('div', '', 'inbox-thread-card');
     card.style.cursor = 'pointer';
     card.onclick = () => openConversationThread(conv.id);
     const ch = channelBadges[conv.channel] || { name: conv.channel, short: conv.channel.slice(0, 2).toUpperCase(), cls: 'wa' };
-    const status = conv.status || 'open';
     const unread = conv.unreadCount || 0;
 
     card.innerHTML = `
@@ -1539,9 +1530,6 @@ function renderInbox() {
           </div>
         </div>
 
-        <span class="thread-status-tag ${status === 'pending' ? 'decision' : status === 'closed' ? 'manual' : 'sent'}">
-          ${statusLabels[status] || 'Open'}
-        </span>
       </div>
 
       <div class="thread-customer-quote">

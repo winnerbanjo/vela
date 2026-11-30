@@ -188,6 +188,39 @@ describe.skipIf(!hasDatabase)('inbox conversations', () => {
     expect(JSON.stringify(audit?.after ?? {})).not.toContain('Shall I hold');
   });
 
+  it('notifies the merchant when a conversation is marked pending', async () => {
+    const account = await createAccount(app);
+    const conversation = await seedConversation(account.merchantId, {
+      status: 'open',
+      contactName: 'Bola Needreply',
+    });
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/api/conversations/${conversation.id}`,
+      headers: auth(account.cookie),
+      payload: { status: 'pending' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().conversation.status).toBe('pending');
+
+    const notification = await app.db.notification.findFirst({
+      where: { merchantId: account.merchantId, type: 'inbox' },
+    });
+    expect(notification?.title).toContain('Bola Needreply is waiting for a reply');
+
+    await app.inject({
+      method: 'PATCH',
+      url: `/api/conversations/${conversation.id}`,
+      headers: auth(account.cookie),
+      payload: { status: 'pending' },
+    });
+    const count = await app.db.notification.count({
+      where: { merchantId: account.merchantId, type: 'inbox' },
+    });
+    expect(count).toBe(1);
+  });
+
   it('creates a thread with an initial message', async () => {
     const account = await createAccount(app);
 
