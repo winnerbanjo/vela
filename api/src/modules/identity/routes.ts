@@ -19,7 +19,12 @@ import {
 } from '../../platform/auth.js';
 import { writeAudit } from '../../platform/audit.js';
 import { isValidSlug, slugify } from '../../shared/slug.js';
-import { normalizePhone, isSupportedCountry, SUPPORTED_CURRENCIES } from '../../shared/phone.js';
+import {
+  COUNTRIES,
+  normalizePhone,
+  isSupportedCountry,
+  SUPPORTED_CURRENCIES,
+} from '../../shared/phone.js';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -199,6 +204,18 @@ export const identityRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (
   // -------------------------------------------------------------------------
   // Signup wizard
   // -------------------------------------------------------------------------
+
+  // The wizard renders its country and currency selectors from the same table
+  // the validator uses, so the UI cannot offer a combination the API rejects.
+  app.get('/register/options', async () => ({
+    countries: Object.values(COUNTRIES).map((country) => ({
+      code: country.code,
+      name: country.name,
+      dialCode: country.dialCode,
+      currency: country.currency,
+    })),
+    currencies: [...SUPPORTED_CURRENCIES].sort(),
+  }));
 
   app.post(
     '/register/basic',

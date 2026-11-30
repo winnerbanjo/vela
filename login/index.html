@@ -97,7 +97,7 @@
         <section class="content-container">
           <div class="auth-wrapper">
             <div class="auth-card">
-              <form id="provider-login-form" onsubmit="handleLoginSubmit(event)">
+              <form id="provider-login-form" novalidate>
                 <div class="auth-field">
                   <label for="login-email" class="auth-label">Email address</label>
                   <input type="email" id="login-email" class="auth-input" placeholder="you@example.com" required autocomplete="email">
@@ -157,19 +157,53 @@
               <div class="footer-nav-col">
                 <div class="footer-col-title">Support &amp; Legal</div>
                 <ul class="footer-list">
+                  <li><a href="/knowledge-base">Knowledge Base</a></li>
                   <li><a href="mailto:support@vela.ng">Help &amp; support</a></li>
                   <li><a href="https://wa.me/2348123843076" target="_blank" rel="noopener">WhatsApp concierge</a></li>
                   <li><a href="/privacy">Privacy policy</a></li>
                   <li><a href="/terms">Terms of service</a></li>
                 </ul>
               </div>
+
+              <div class="footer-offices-col">
+                <div class="footer-offices-title">Offices</div>
+                <div class="footer-offices-grid">
+                  <div class="footer-office-item">
+                    <div class="footer-office-country">Nigeria</div>
+                    <address class="footer-office-address">
+                      20 Oyinbogbola Street, Ipaja<br>
+                      Lagos, Nigeria
+                    </address>
+                  </div>
+                  <div class="footer-office-item">
+                    <div class="footer-office-country">United Kingdom</div>
+                    <address class="footer-office-address">
+                      Work.Life Soho<br>
+                      Waverley House, 9 Noel Street<br>
+                      Soho, London, W1F 8GQ<br>
+                      United Kingdom
+                    </address>
+                  </div>
+                  <div class="footer-office-item">
+                    <div class="footer-office-country">United States</div>
+                    <address class="footer-office-address">
+                      The Mill Space<br>
+                      221 West 10th Street, 3rd &amp; 4th Floor<br>
+                      Wilmington, Delaware, DE 19801<br>
+                      United States
+                    </address>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
           <div class="footer-bottom">
             <p class="footer-copy">&copy; 2026 Vela Technologies. All rights reserved.</p>
-            <div class="footer-badges">
+                        <div class="footer-badges">
               <span class="badge-lagos">Lagos, Nigeria (WAT)</span>
+              <span class="badge-lagos">London, UK (GMT)</span>
+              <span class="badge-lagos">Wilmington, DE (EST)</span>
             </div>
           </div>
         </div>
@@ -178,20 +212,70 @@
     </div><!-- End Inner Canvas -->
   </div><!-- End Outer Frame -->
 
-  <script src="script.js"></script>
+  <script src="auth-client.js"></script>
   <script>
-    function handleLoginSubmit(e) {
-      e.preventDefault();
+    (function () {
+      'use strict';
+
+      const form = document.getElementById('provider-login-form');
+      const button = form.querySelector('button[type="submit"]');
       const status = document.getElementById('login-status-msg');
-      status.style.display = 'block';
-      status.style.backgroundColor = '#EDFCD4';
-      status.style.color = '#161817';
-      status.textContent = 'Redirecting to your provider dashboard...';
-      setTimeout(() => {
-        // Redirect to integrated live app on port 5174 or fallback
-        window.location.href = 'http://localhost:5174/login';
-      }, 700);
-    }
+      const A = window.VelaAuth;
+
+      function show(message, kind) {
+        status.style.display = 'block';
+        status.style.backgroundColor = kind === 'error' ? '#FDECEC' : '#EDFCD4';
+        status.style.color = kind === 'error' ? '#8A1F1F' : '#161817';
+        status.textContent = message;
+      }
+
+      function destination() {
+        const params = new URLSearchParams(window.location.search);
+        const returnTo = params.get('returnTo');
+        return returnTo && returnTo.charAt(0) === '/' ? returnTo : '/dashboard';
+      }
+
+      // Already signed in? Go straight to the workspace.
+      if (A) {
+        A.me().then(function () {
+          window.location.replace(destination());
+        }).catch(function () { /* not signed in yet */ });
+      }
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const email = document.getElementById('login-email').value.trim().toLowerCase();
+        const password = document.getElementById('login-password').value;
+
+        if (!email || !password) {
+          show('Enter your email and password.', 'error');
+          return;
+        }
+
+        const label = button.textContent;
+        button.disabled = true;
+        button.textContent = 'Signing in…';
+
+        try {
+          await A.login(email, password);
+          show('Signed in. Opening your dashboard…', 'success');
+          window.location.assign(destination());
+        } catch (error) {
+          if (error.code === 'SIGNUP_INCOMPLETE') {
+            const step = (error.body && error.body.step) || 'verify_otp';
+            const resolved = (error.body && error.body.email) || email;
+            window.location.assign(
+              '/register?email=' + encodeURIComponent(resolved) + '&step=' + encodeURIComponent(step)
+            );
+            return;
+          }
+
+          show(A.message(error), 'error');
+          button.disabled = false;
+          button.textContent = label;
+        }
+      });
+    })();
   </script>
 </body>
 </html>

@@ -149,6 +149,117 @@
       margin-top: 18px;
       line-height: 1.5;
     }
+    .auth-progress {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .auth-progress-bar {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(22, 24, 23, 0.10);
+      transition: background 0.2s ease;
+    }
+    .auth-progress-bar.is-done,
+    .auth-progress-bar.is-active {
+      background: var(--color-ink);
+    }
+    .auth-step {
+      display: none;
+    }
+    .auth-step.is-active {
+      display: block;
+    }
+    .auth-alert {
+      margin-bottom: 18px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .auth-alert.is-error {
+      background: #FDECEC;
+      color: #8A1F1F;
+      border: 1px solid #F3C7C7;
+    }
+    .auth-alert.is-success {
+      background: #EDFCD4;
+      color: #2C4A0E;
+      border: 1px solid rgba(197, 243, 106, 0.7);
+    }
+    .auth-hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--color-ink-muted);
+      line-height: 1.5;
+    }
+    .auth-hint code {
+      background: rgba(22, 24, 23, 0.06);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 12px;
+    }
+    .auth-links {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 16px;
+    }
+    .auth-link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--color-ink);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .auth-link-btn:disabled {
+      color: var(--color-ink-muted);
+      cursor: default;
+      text-decoration: none;
+    }
+    .form-select {
+      appearance: none;
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23161817' stroke-width='1.6' d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 38px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 560px) {
+      .form-row { grid-template-columns: 1fr; }
+    }
+    .slug-preview {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--color-ink-muted);
+    }
+    .auth-summary {
+      border: 1px solid rgba(22, 24, 23, 0.10);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+    .auth-summary-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      border-bottom: 1px solid rgba(22, 24, 23, 0.07);
+    }
+    .auth-summary-row:last-child { border-bottom: 0; }
+    .auth-summary-label { color: var(--color-ink-muted); }
+    .auth-summary-value { font-weight: 600; text-align: right; word-break: break-word; }
   </style>
 </head>
 <body>
@@ -217,48 +328,139 @@
             <a href="/pricing" class="plan-banner-change">Change</a>
           </div>
 
-          <div class="step-indicator">Step 1 of 4 · Account details</div>
-          <h1 class="auth-heading">Set up your Vela account</h1>
-          <p class="auth-sub">
+          <div class="auth-progress" aria-hidden="true">
+            <span class="auth-progress-bar is-active" data-progress="1"></span>
+            <span class="auth-progress-bar" data-progress="2"></span>
+            <span class="auth-progress-bar" data-progress="3"></span>
+            <span class="auth-progress-bar" data-progress="4"></span>
+          </div>
+
+          <div class="step-indicator" id="step-indicator">Step 1 of 4 · Account details</div>
+          <h1 class="auth-heading" id="auth-heading">Set up your Vela account</h1>
+          <p class="auth-sub" id="auth-sub">
             Create your merchant account to get your custom booking link and set up automated follow-ups.
           </p>
 
-          <form id="register-form" onsubmit="event.preventDefault(); handleRegister();">
+          <div id="auth-alert" class="auth-alert" role="alert" style="display:none;"></div>
+
+          <form id="step-1" class="auth-step is-active" novalidate>
             <div class="form-group">
-              <label for="business-name" class="form-label">Business / Brand Name</label>
-              <input type="text" id="business-name" class="form-input" placeholder="e.g. Studio Teni" required>
+              <label for="full-name" class="form-label">Your full name</label>
+              <input type="text" id="full-name" class="form-input" placeholder="e.g. Teniola Adebayo" autocomplete="name" required>
             </div>
 
             <div class="form-group">
-              <label for="full-name" class="form-label">Your Full Name</label>
-              <input type="text" id="full-name" class="form-input" placeholder="e.g. Teniola Adebayo" required>
+              <label for="email" class="form-label">Email address</label>
+              <input type="email" id="email" class="form-input" placeholder="you@example.com" autocomplete="email" required>
             </div>
 
-            <div class="form-group">
-              <label for="email" class="form-label">Email Address</label>
-              <input type="email" id="email" class="form-input" placeholder="alex@example.com" required>
-            </div>
-
-            <div class="form-group">
-              <label for="phone" class="form-label">WhatsApp Phone Number</label>
-              <input type="tel" id="phone" class="form-input" placeholder="0801 234 5678" required>
-            </div>
-
-            <div class="form-group">
-              <label for="password" class="form-label">Create Password</label>
-              <div class="password-wrap">
-                <input type="password" id="password" class="form-input" placeholder="At least 8 characters" required>
-                <button type="button" class="password-toggle" id="toggle-pw" aria-label="Toggle password visibility">Show</button>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="country" class="form-label">Country</label>
+                <select id="country" class="form-input form-select" required></select>
+              </div>
+              <div class="form-group">
+                <label for="phone" class="form-label">Phone number</label>
+                <input type="tel" id="phone" class="form-input" placeholder="0801 234 5678" autocomplete="tel" required>
               </div>
             </div>
 
-            <button type="submit" class="btn btn-pill-ink auth-btn-primary" id="btn-submit">
-              Continue to Step 2 &rarr;
+            <div class="form-group">
+              <label for="password" class="form-label">Create password</label>
+              <div class="password-wrap">
+                <input type="password" id="password" class="form-input" placeholder="At least 10 characters" autocomplete="new-password" required>
+                <button type="button" class="password-toggle" id="toggle-pw" aria-label="Toggle password visibility">Show</button>
+              </div>
+              <div class="auth-hint">Use at least 10 characters, and not your name or email.</div>
+            </div>
+
+            <button type="submit" class="btn btn-pill-ink auth-btn-primary" id="btn-step-1">
+              Continue to verification &rarr;
             </button>
 
             <p class="terms-note">
               By creating an account, you agree to Vela's <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.
             </p>
+          </form>
+
+          <form id="step-2" class="auth-step" novalidate>
+            <p class="auth-sub" style="margin-top:0;">
+              Enter the six-digit code sent to <strong id="otp-email">your email</strong>.
+            </p>
+            <div class="form-group">
+              <label for="otp-code" class="form-label">Verification code</label>
+              <input id="otp-code" class="form-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" placeholder="123456" style="letter-spacing:0.35em; font-size:20px; font-weight:600;" required>
+            </div>
+            <div id="dev-code-hint" class="auth-hint" hidden></div>
+            <button type="submit" class="btn btn-pill-ink auth-btn-primary" id="btn-step-2">
+              Verify email &rarr;
+            </button>
+            <div class="auth-links">
+              <button type="button" class="auth-link-btn" id="resend-btn">Resend code</button>
+              <button type="button" class="auth-link-btn" id="change-email">Use a different email</button>
+            </div>
+          </form>
+
+          <form id="step-3" class="auth-step" novalidate>
+            <div class="form-group">
+              <label for="business-name" class="form-label">Business / brand name</label>
+              <input type="text" id="business-name" class="form-input" placeholder="e.g. Studio Teni" autocomplete="organization" required>
+            </div>
+
+            <div class="form-group">
+              <label for="slug" class="form-label">Store URL <span style="font-weight:400; color:var(--color-ink-muted);">(optional)</span></label>
+              <input type="text" id="slug" class="form-input" placeholder="studio-teni" pattern="[a-z0-9-]{3,63}">
+              <div class="slug-preview" id="slug-preview">Your link: vela.ng/p/…</div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="category" class="form-label">Category</label>
+                <select id="category" class="form-input form-select" required>
+                  <option value="beauty">Beauty</option>
+                  <option value="barber">Barber</option>
+                  <option value="hair">Hair</option>
+                  <option value="makeup">Makeup</option>
+                  <option value="photography">Photography</option>
+                  <option value="videography">Videography</option>
+                  <option value="tailoring">Tailoring</option>
+                  <option value="nails">Nails</option>
+                  <option value="spa">Spa &amp; wellness</option>
+                  <option value="fitness">Fitness</option>
+                  <option value="events">Events</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="currency" class="form-label">Currency</label>
+                <select id="currency" class="form-input form-select" required></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="address" class="form-label">Business address</label>
+              <input type="text" id="address" class="form-input" placeholder="Street, city, state" autocomplete="street-address" required>
+            </div>
+
+            <button type="submit" class="btn btn-pill-ink auth-btn-primary" id="btn-step-3">
+              Reserve store name &rarr;
+            </button>
+            <div class="auth-links">
+              <button type="button" class="auth-link-btn" id="restart-1">Start over</button>
+            </div>
+          </form>
+
+          <form id="step-4" class="auth-step" novalidate>
+            <p class="auth-sub" style="margin-top:0;">
+              Review your store. You can change all of this later from the dashboard.
+            </p>
+            <div class="auth-summary" id="store-summary"></div>
+            <button type="submit" class="btn btn-pill-ink auth-btn-primary" id="btn-step-4">
+              Create my store &rarr;
+            </button>
+            <div class="auth-hint">
+              Your store is approved immediately. You will be signed in to the dashboard when this finishes.
+            </div>
           </form>
 
           <div class="auth-footer">
@@ -342,50 +544,426 @@
     </div>
   </div>
 
-  <script src="script.js"></script>
+  <script src="auth-client.js"></script>
   <script>
-    // Plan detection and banner display
-    (function() {
-      const urlParams = new URLSearchParams(window.location.search);
-      const planParam = urlParams.get('plan') || sessionStorage.getItem('vela_selected_plan');
-      const planBanner = document.getElementById('plan-banner');
-      const planTitle = document.getElementById('banner-plan-name');
-      const planPrice = document.getElementById('banner-plan-price');
+    (function () {
+      'use strict';
 
-      const planMap = {
-        starter: { name: 'Starter Plan', price: '₦10,000 / quarter' },
-        growth: { name: 'Growth Plan (Most popular)', price: '₦15,000 / quarter' },
-        scale: { name: 'Scale Plan', price: '₦25,000 / quarter' }
+      const $ = (id) => document.getElementById(id);
+      const A = window.VelaAuth;
+      const SIGNUP_STORAGE = 'vela-signup-state';
+      const CATEGORY_LABELS = {
+        beauty: 'Beauty', barber: 'Barber', hair: 'Hair', makeup: 'Makeup',
+        photography: 'Photography', videography: 'Videography', tailoring: 'Tailoring',
+        nails: 'Nails', spa: 'Spa & wellness', fitness: 'Fitness', events: 'Events', other: 'Other'
+      };
+      const COPY = {
+        1: ['Step 1 of 4 · Account details', 'Set up your Vela account', 'Create your merchant account to get your custom booking link and set up automated follow-ups.'],
+        2: ['Step 2 of 4 · Verify email', 'Check your inbox', 'We sent a six-digit code to confirm your email. It expires in 10 minutes.'],
+        3: ['Step 3 of 4 · Your store', 'Name your store', 'This is the public name and link clients will see. You can change it later.'],
+        4: ['Step 4 of 4 · Review', 'Ready to open?', 'Confirm the details below to create your store and sign in.']
       };
 
-      if (planParam && planMap[planParam.toLowerCase()]) {
-        sessionStorage.setItem('vela_selected_plan', planParam.toLowerCase());
-        planTitle.textContent = 'Selected: ' + planMap[planParam.toLowerCase()].name;
-        planPrice.textContent = planMap[planParam.toLowerCase()].price;
-        planBanner.style.display = 'flex';
-      }
+      const forms = { 1: $('step-1'), 2: $('step-2'), 3: $('step-3'), 4: $('step-4') };
+      const state = { email: '', step: 1, store: null };
+      let countries = [];
+      let slugEdited = false;
+      let submitting = false;
+      let resendTimer = null;
 
-      // Password toggle
-      const pwInput = document.getElementById('password');
-      const pwToggle = document.getElementById('toggle-pw');
-      if (pwToggle && pwInput) {
-        pwToggle.addEventListener('click', function() {
-          const isPw = pwInput.type === 'password';
-          pwInput.type = isPw ? 'text' : 'password';
-          pwToggle.textContent = isPw ? 'Hide' : 'Show';
+      // --- Plan banner -----------------------------------------------------
+      (function () {
+        const urlParams = new URLSearchParams(window.location.search);
+        const planParam = urlParams.get('plan') || sessionStorage.getItem('vela_selected_plan');
+        const planBanner = $('plan-banner');
+        const planTitle = $('banner-plan-name');
+        const planPrice = $('banner-plan-price');
+        const planMap = {
+          starter: { name: 'Starter Plan', price: '₦10,000 / quarter' },
+          growth: { name: 'Growth Plan (Most popular)', price: '₦15,000 / quarter' },
+          scale: { name: 'Scale Plan', price: '₦25,000 / quarter' }
+        };
+
+        if (planParam && planMap[planParam.toLowerCase()]) {
+          sessionStorage.setItem('vela_selected_plan', planParam.toLowerCase());
+          planTitle.textContent = 'Selected: ' + planMap[planParam.toLowerCase()].name;
+          planPrice.textContent = planMap[planParam.toLowerCase()].price;
+          planBanner.style.display = 'flex';
+        }
+      })();
+
+      // --- Helpers ---------------------------------------------------------
+      function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character];
         });
       }
-    })();
 
-    function handleRegister() {
-      const btn = document.getElementById('btn-submit');
-      btn.textContent = 'Setting up your business profile...';
-      btn.disabled = true;
-      setTimeout(function() {
-        alert('Welcome to Vela AI! Your account setup is complete. Redirecting to your provider workspace...');
-        window.location.href = '/login';
-      }, 1000);
-    }
+      function setAlert(message, kind) {
+        const el = $('auth-alert');
+        el.textContent = message;
+        el.className = 'auth-alert is-' + (kind || 'error');
+        el.style.display = 'block';
+      }
+
+      function clearAlert() {
+        const el = $('auth-alert');
+        el.style.display = 'none';
+        el.textContent = '';
+      }
+
+      function saveState() {
+        if (!state.email) return;
+        try {
+          sessionStorage.setItem(SIGNUP_STORAGE, JSON.stringify({
+            email: state.email, step: state.step, store: state.store
+          }));
+        } catch (error) { /* storage can be unavailable in private mode */ }
+      }
+
+      function showStep(step) {
+        state.step = step;
+        Object.keys(forms).forEach(function (key) {
+          forms[key].classList.toggle('is-active', Number(key) === step);
+        });
+        document.querySelectorAll('[data-progress]').forEach(function (bar) {
+          const index = Number(bar.getAttribute('data-progress'));
+          bar.classList.toggle('is-done', index < step);
+          bar.classList.toggle('is-active', index === step);
+        });
+        $('step-indicator').textContent = COPY[step][0];
+        $('auth-heading').textContent = COPY[step][1];
+        $('auth-sub').textContent = COPY[step][2];
+        $('otp-email').textContent = state.email || 'your email';
+        clearAlert();
+        saveState();
+        const first = forms[step].querySelector('input, select');
+        if (first) setTimeout(function () { first.focus(); }, 60);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function resetSignup() {
+        state.email = '';
+        state.store = null;
+        slugEdited = false;
+        try { sessionStorage.removeItem(SIGNUP_STORAGE); } catch (error) { /* ignore */ }
+        ['full-name', 'email', 'phone', 'password', 'otp-code', 'business-name', 'slug', 'address']
+          .forEach(function (id) { $(id).value = ''; });
+        $('dev-code-hint').hidden = true;
+        updateSlugPreview();
+      }
+
+      function slugify(value) {
+        return value.normalize('NFKD').toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 63);
+      }
+
+      function updateSlugPreview() {
+        const slug = $('slug').value.trim();
+        $('slug-preview').textContent = slug ? 'Your link: vela.ng/p/' + slug : 'Your link: vela.ng/p/…';
+      }
+
+      function applyCountry(country) {
+        if (!country) return;
+        $('currency').value = country.currency;
+        $('phone').placeholder = country.code === 'NG' ? '0801 234 5678' : 'National number';
+      }
+
+      function renderSummary(store) {
+        const summary = $('store-summary');
+        const rows = store
+          ? [
+              ['Store', store.name],
+              ['Link', 'vela.ng/p/' + store.slug],
+              ['Category', CATEGORY_LABELS[store.category] || store.category],
+              ['Address', store.address],
+              ['Currency', store.currency],
+              ['Email', state.email]
+            ]
+          : [['Email', state.email], ['Store', 'Reserved — finish setup to continue']];
+
+        summary.innerHTML = rows.map(function (row) {
+          return '<div class="auth-summary-row"><span class="auth-summary-label">' +
+            escapeHtml(row[0]) + '</span><span class="auth-summary-value">' +
+            escapeHtml(row[1]) + '</span></div>';
+        }).join('');
+      }
+
+      function busy(button, label) {
+        submitting = true;
+        button.disabled = true;
+        button.dataset.label = button.textContent;
+        button.textContent = label;
+      }
+
+      function release(button) {
+        submitting = false;
+        button.disabled = false;
+        if (button.dataset.label) button.textContent = button.dataset.label;
+      }
+
+      // --- Options ---------------------------------------------------------
+      async function loadOptions() {
+        try {
+          const data = await A.options();
+          countries = data.countries || [];
+          $('country').innerHTML = countries.map(function (country) {
+            return '<option value="' + escapeHtml(country.code) + '">' +
+              escapeHtml(country.name) + ' (+' + escapeHtml(country.dialCode) + ')</option>';
+          }).join('');
+          $('currency').innerHTML = (data.currencies || []).map(function (currency) {
+            return '<option value="' + escapeHtml(currency) + '">' + escapeHtml(currency) + '</option>';
+          }).join('');
+          const nigeria = countries.find(function (country) { return country.code === 'NG'; }) || countries[0];
+          if (nigeria) {
+            $('country').value = nigeria.code;
+            applyCountry(nigeria);
+          }
+        } catch (error) {
+          // Keep the form usable with the local default; the submit will show
+          // the real connection error.
+          $('country').innerHTML = '<option value="NG">Nigeria (+234)</option>';
+          $('currency').innerHTML = '<option value="NGN">NGN</option>';
+          setAlert('Could not load the country list. Check that the Vela API is running.', 'error');
+        }
+      }
+
+      // --- Step 1: account ------------------------------------------------
+      forms[1].addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (submitting) return;
+
+        const name = $('full-name').value.trim();
+        const email = $('email').value.trim().toLowerCase();
+        const country = $('country').value;
+        const phone = $('phone').value.trim();
+        const password = $('password').value;
+
+        if (name.length < 2) return setAlert('Enter your full name.', 'error');
+        if (!email) return setAlert('Enter your email address.', 'error');
+        if (!phone) return setAlert('Enter your phone number.', 'error');
+        if (password.length < 10) return setAlert('Your password must be at least 10 characters.', 'error');
+
+        const button = $('btn-step-1');
+        busy(button, 'Sending code…');
+        try {
+          const result = await A.basicSignup({ name: name, email: email, phone: phone, country: country, password: password });
+          state.email = result.email || email;
+          $('password').value = '';
+          $('otp-code').value = '';
+          $('otp-email').textContent = state.email;
+
+          if (result.devCode) {
+            $('dev-code-hint').hidden = false;
+            $('dev-code-hint').innerHTML = 'Local development code: <code>' + escapeHtml(result.devCode) + '</code>';
+          } else {
+            $('dev-code-hint').hidden = true;
+          }
+
+          showStep(2);
+          setAlert('Code sent. Check your email.', 'success');
+        } catch (error) {
+          if (error.code === 'SIGNUP_INCOMPLETE' && error.body && error.body.step) {
+            state.email = error.body.email || email;
+            const map = { verify_otp: 2, store: 3, finalize: 4 };
+            showStep(map[error.body.step] || 2);
+            setAlert('This signup is already verified. Continue where you left off.', 'success');
+          } else if (error.status === 409) {
+            setAlert(A.message(error) + ' Try logging in instead.', 'error');
+          } else {
+            setAlert(A.message(error), 'error');
+          }
+        } finally {
+          release(button);
+        }
+      });
+
+      $('country').addEventListener('change', function () {
+        applyCountry(countries.find(function (country) { return country.code === $('country').value; }));
+      });
+
+      // --- Step 2: OTP ----------------------------------------------------
+      forms[2].addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (submitting) return;
+        const code = $('otp-code').value.trim();
+        if (!/^\d{6}$/.test(code)) return setAlert('Enter the six-digit code from your email.', 'error');
+
+        const button = $('btn-step-2');
+        busy(button, 'Verifying…');
+        try {
+          await A.verifyOtp(state.email, code);
+          $('dev-code-hint').hidden = true;
+          showStep(3);
+          setAlert('Email verified. Now name your store.', 'success');
+        } catch (error) {
+          setAlert(A.message(error), 'error');
+        } finally {
+          release(button);
+        }
+      });
+
+      $('resend-btn').addEventListener('click', async function () {
+        const button = $('resend-btn');
+        if (button.disabled || resendTimer) return;
+        button.disabled = true;
+        button.textContent = 'Sending…';
+        try {
+          const result = await A.resendOtp(state.email);
+          if (result.devCode) {
+            $('dev-code-hint').hidden = false;
+            $('dev-code-hint').innerHTML = 'Local development code: <code>' + escapeHtml(result.devCode) + '</code>';
+          }
+          setAlert('A new code has been sent.', 'success');
+          let seconds = 30;
+          resendTimer = setInterval(function () {
+            seconds -= 1;
+            if (seconds <= 0) {
+              clearInterval(resendTimer);
+              resendTimer = null;
+              button.disabled = false;
+              button.textContent = 'Resend code';
+            } else {
+              button.textContent = 'Resend in ' + seconds + 's';
+            }
+          }, 1000);
+          button.textContent = 'Resend in 30s';
+        } catch (error) {
+          button.disabled = false;
+          button.textContent = 'Resend code';
+          setAlert(A.message(error), 'error');
+        }
+      });
+
+      $('change-email').addEventListener('click', function () {
+        resetSignup();
+        showStep(1);
+      });
+
+      $('restart-1').addEventListener('click', function () {
+        resetSignup();
+        showStep(1);
+      });
+
+      // --- Step 3: store --------------------------------------------------
+      $('business-name').addEventListener('input', function () {
+        if (slugEdited) return;
+        const candidate = slugify($('business-name').value);
+        $('slug').value = candidate.length >= 3 ? candidate : '';
+        updateSlugPreview();
+      });
+
+      $('slug').addEventListener('input', function () {
+        slugEdited = true;
+        updateSlugPreview();
+      });
+
+      forms[3].addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (submitting) return;
+
+        const name = $('business-name').value.trim();
+        const slug = $('slug').value.trim();
+        const category = $('category').value;
+        const address = $('address').value.trim();
+        const currency = $('currency').value;
+
+        if (name.length < 2) return setAlert('Enter your business name.', 'error');
+        if (slug && !/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(slug)) {
+          return setAlert('Store URL must be 3-63 lowercase letters, numbers, or hyphens.', 'error');
+        }
+        if (address.length < 5) return setAlert('Enter your business address.', 'error');
+        if (!currency) return setAlert('Choose a currency.', 'error');
+
+        const button = $('btn-step-3');
+        busy(button, 'Reserving…');
+        try {
+          const result = await A.reserveStore({
+            email: state.email, name: name, slug: slug || undefined,
+            category: category, address: address, currency: currency
+          });
+          state.store = result.store || { name: name, slug: slug, category: category, address: address, currency: currency };
+          renderSummary(state.store);
+          showStep(4);
+          setAlert('Store name reserved. Review and create your store.', 'success');
+        } catch (error) {
+          if (error.code === 'SIGNUP_INCOMPLETE' && error.body && error.body.step === 'verify_otp') {
+            showStep(2);
+            setAlert('Verify your email before reserving a store name.', 'error');
+          } else {
+            setAlert(A.message(error), 'error');
+          }
+        } finally {
+          release(button);
+        }
+      });
+
+      // --- Step 4: finalize -----------------------------------------------
+      forms[4].addEventListener('submit', async function (event) {
+        event.preventDefault();
+        if (submitting) return;
+        const button = $('btn-step-4');
+        busy(button, 'Creating your store…');
+        try {
+          await A.finalize(state.email);
+          try { sessionStorage.removeItem(SIGNUP_STORAGE); } catch (error) { /* ignore */ }
+          button.textContent = 'Opening dashboard…';
+          window.location.assign('/dashboard');
+        } catch (error) {
+          if (error.code === 'SIGNUP_INCOMPLETE' && error.body && error.body.step) {
+            const map = { verify_otp: 2, store: 3 };
+            showStep(map[error.body.step] || 3);
+            setAlert('Finish this step before creating your store.', 'error');
+          } else {
+            setAlert(A.message(error), 'error');
+          }
+          release(button);
+        }
+      });
+
+      // --- Password visibility --------------------------------------------
+      $('toggle-pw').addEventListener('click', function () {
+        const input = $('password');
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        $('toggle-pw').textContent = isPassword ? 'Hide' : 'Show';
+      });
+
+      // --- Resume an unfinished signup ------------------------------------
+      (function restore() {
+        let stored = null;
+        try { stored = JSON.parse(sessionStorage.getItem(SIGNUP_STORAGE) || 'null'); } catch (error) { stored = null; }
+        const params = new URLSearchParams(window.location.search);
+        const email = params.get('email') || (stored && stored.email) || '';
+        const resume = params.get('step') || (stored && stored.step) || null;
+
+        if (email) {
+          state.email = email;
+          $('email').value = email;
+        }
+        if (stored && stored.store) {
+          state.store = stored.store;
+          renderSummary(stored.store);
+        }
+
+        const map = { verify_otp: 2, store: 3, finalize: 4 };
+        const target = typeof resume === 'number' ? resume : map[resume];
+        if (target && email) {
+          if (target === 4) renderSummary(state.store);
+          showStep(target);
+        }
+      })();
+
+      if (!A) {
+        setAlert('The sign-up client failed to load. Refresh the page.', 'error');
+        return;
+      }
+
+      updateSlugPreview();
+      loadOptions();
+    })();
   </script>
 </body>
 </html>

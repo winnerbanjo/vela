@@ -1994,6 +1994,65 @@ Crisp low taper fade at Studio Teni. ✨ Located at 14 Bishop Oluwole St, Victor
     });
   </script>
 
-  <script src="/dashboard/workspace.js"></script>
+  <script src="/auth-client.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const A = window.VelaAuth;
+
+      function loadWorkspace() {
+        const script = document.createElement('script');
+        script.src = '/dashboard/workspace.js';
+        document.body.appendChild(script);
+      }
+
+      async function boot() {
+        try {
+          const data = await A.me();
+          const merchant = data.merchant || {};
+          const user = data.user || {};
+
+          const owner = document.querySelector('.owner-info');
+          const role = document.querySelector('.owner-role');
+          if (owner) owner.textContent = merchant.name || 'Your store';
+          if (role) {
+            const label = user.role === 'owner'
+              ? 'Owner'
+              : String(user.role || 'Staff').replace(/_/g, ' ');
+            role.textContent = (user.name ? user.name + ' · ' : '') + label;
+          }
+          if (merchant.name) document.title = merchant.name + ' · Vela AI';
+
+          const footer = document.querySelector('.sidebar-footer');
+          if (footer && !document.getElementById('signOutLink')) {
+            const signOut = document.createElement('a');
+            signOut.href = '#';
+            signOut.id = 'signOutLink';
+            signOut.className = 'nav-item';
+            signOut.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg><span>Sign out</span>';
+            signOut.addEventListener('click', async function (event) {
+              event.preventDefault();
+              try {
+                await A.logout();
+              } finally {
+                window.location.assign('/login');
+              }
+            });
+            const ownerNode = footer.querySelector('.owner-info');
+            if (ownerNode) footer.insertBefore(signOut, ownerNode);
+            else footer.appendChild(signOut);
+          }
+
+          loadWorkspace();
+        } catch (error) {
+          window.location.replace('/login?returnTo=' + encodeURIComponent('/dashboard'));
+        }
+      }
+
+      if (A) boot();
+      else window.location.replace('/login');
+    })();
+  </script>
 </body>
 </html>

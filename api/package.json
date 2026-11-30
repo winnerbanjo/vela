@@ -25,6 +25,7 @@
     "test:coverage": "vitest run --coverage",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
+    "seed:demo": "tsx --env-file-if-exists=.env scripts/seed-demo-account.ts",
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio"
   },

@@ -82,6 +82,20 @@ describe.skipIf(!hasDatabase)('identity routes', () => {
   // Step 1 — basic
   // -------------------------------------------------------------------------
 
+  it('exposes the same country and currency options the wizard validates', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/auth/register/options',
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().countries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'NG', dialCode: '234', currency: 'NGN' }),
+      ]),
+    );
+    expect(response.json().currencies).toContain('NGN');
+  });
+
   it('step 1 creates only a temporary signup and sends a six-digit code', async () => {
     const response = await basic(app);
     expect(response.statusCode).toBe(201);

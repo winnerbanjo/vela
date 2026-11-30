@@ -97,7 +97,7 @@
         <section class="content-container">
           <div class="auth-wrapper">
             <div class="auth-card">
-              <form id="provider-login-form" onsubmit="handleLoginSubmit(event)">
+              <form id="provider-login-form" novalidate>
                 <div class="auth-field">
                   <label for="login-email" class="auth-label">Email address</label>
                   <input type="email" id="login-email" class="auth-input" placeholder="you@example.com" required autocomplete="email">
@@ -212,20 +212,70 @@
     </div><!-- End Inner Canvas -->
   </div><!-- End Outer Frame -->
 
-  <script src="script.js"></script>
+  <script src="auth-client.js"></script>
   <script>
-    function handleLoginSubmit(e) {
-      e.preventDefault();
+    (function () {
+      'use strict';
+
+      const form = document.getElementById('provider-login-form');
+      const button = form.querySelector('button[type="submit"]');
       const status = document.getElementById('login-status-msg');
-      status.style.display = 'block';
-      status.style.backgroundColor = '#EDFCD4';
-      status.style.color = '#161817';
-      setTimeout(() => {
+      const A = window.VelaAuth;
+
+      function show(message, kind) {
+        status.style.display = 'block';
+        status.style.backgroundColor = kind === 'error' ? '#FDECEC' : '#EDFCD4';
+        status.style.color = kind === 'error' ? '#8A1F1F' : '#161817';
+        status.textContent = message;
+      }
+
+      function destination() {
         const params = new URLSearchParams(window.location.search);
-        const returnTo = params.get('returnTo') || '/dashboard';
-        window.location.href = returnTo;
-      }, 500);
-    }
+        const returnTo = params.get('returnTo');
+        return returnTo && returnTo.charAt(0) === '/' ? returnTo : '/dashboard';
+      }
+
+      // Already signed in? Go straight to the workspace.
+      if (A) {
+        A.me().then(function () {
+          window.location.replace(destination());
+        }).catch(function () { /* not signed in yet */ });
+      }
+
+      form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const email = document.getElementById('login-email').value.trim().toLowerCase();
+        const password = document.getElementById('login-password').value;
+
+        if (!email || !password) {
+          show('Enter your email and password.', 'error');
+          return;
+        }
+
+        const label = button.textContent;
+        button.disabled = true;
+        button.textContent = 'Signing in…';
+
+        try {
+          await A.login(email, password);
+          show('Signed in. Opening your dashboard…', 'success');
+          window.location.assign(destination());
+        } catch (error) {
+          if (error.code === 'SIGNUP_INCOMPLETE') {
+            const step = (error.body && error.body.step) || 'verify_otp';
+            const resolved = (error.body && error.body.email) || email;
+            window.location.assign(
+              '/register?email=' + encodeURIComponent(resolved) + '&step=' + encodeURIComponent(step)
+            );
+            return;
+          }
+
+          show(A.message(error), 'error');
+          button.disabled = false;
+          button.textContent = label;
+        }
+      });
+    })();
   </script>
 </body>
 </html>
