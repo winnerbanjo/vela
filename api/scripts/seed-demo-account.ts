@@ -544,6 +544,48 @@ async function main(): Promise<void> {
     });
   }
 
+  await prisma.notification.deleteMany({ where: { merchantId: merchant.id } });
+  const notificationSeeds = [
+    {
+      type: 'booking',
+      title: 'New booking · Chuka Nnamdi',
+      body: 'Signature Haircut & Beard Trim · today 4:15 PM',
+      href: '/dashboard#bookings',
+      minutesAgo: 25,
+      read: false,
+    },
+    {
+      type: 'payment',
+      title: 'Payment received · VL-DEMO01',
+      body: '₦2,000 deposit confirmed through card.',
+      href: '/dashboard#money',
+      minutesAgo: 180,
+      read: true,
+    },
+    {
+      type: 'staff',
+      title: 'Ada Okafor was invited to the workspace',
+      body: 'They will sign in as Front desk.',
+      href: '/dashboard#staff',
+      minutesAgo: 120,
+      read: false,
+    },
+  ];
+
+  for (const seed of notificationSeeds) {
+    await prisma.notification.create({
+      data: {
+        merchantId: merchant.id,
+        type: seed.type,
+        title: seed.title,
+        body: seed.body,
+        href: seed.href,
+        readAt: seed.read ? new Date(now.getTime() - seed.minutesAgo * 60_000) : null,
+        createdAt: new Date(now.getTime() - seed.minutesAgo * 60_000),
+      },
+    });
+  }
+
   process.stdout.write(
     [
       '',
@@ -555,6 +597,7 @@ async function main(): Promise<void> {
       `  Status:   ${user.status}, email verified`,
       `  Provisioned: ${provisioned?.provisionedAt ? 'yes' : 'no'}`,
       `  Inbox:    ${conversationSeeds.length} conversations`,
+      `  In-app:   ${notificationSeeds.length} notifications`,
       `  Outbox:   ${dispatched.processed} processed, ${dispatched.retried} retried, ${dispatched.failed} failed`,
       '',
     ].join('\n'),

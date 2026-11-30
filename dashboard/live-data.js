@@ -89,7 +89,8 @@
       A.request('/api/portfolio'),
       A.request('/api/payments?limit=50'),
       A.request('/api/availability/rules'),
-      A.request('/api/auth/me')
+      A.request('/api/auth/me'),
+      A.request('/api/notifications?limit=20')
     ]);
     return {
       merchant: results[0].merchant,
@@ -101,7 +102,19 @@
       portfolio: results[6].items || [],
       payments: results[7].payments || [],
       availability: results[8],
-      currentUser: results[9].user
+      currentUser: results[9].user,
+      notifications: (results[10].notifications || []).map(function (notification) {
+        return {
+          id: notification.id,
+          type: notification.type,
+          title: notification.title,
+          body: notification.body || '',
+          href: notification.href || '',
+          read: Boolean(notification.read),
+          createdAt: notification.createdAt,
+          time: relativeTime(notification.createdAt)
+        };
+      })
     };
   }
 
@@ -243,6 +256,7 @@
       currentUser: data.currentUser
         ? { id: data.currentUser.id, name: data.currentUser.name, role: data.currentUser.role }
         : null,
+      notifications: data.notifications || [],
       staffList: data.staff.map(function (member) {
         return {
           id: member.id,
@@ -341,6 +355,15 @@
       },
       removeStaff: function (id) {
         return A.request('/api/staff/' + encodeURIComponent(id), { method: 'DELETE' });
+      },
+      listNotifications: function () {
+        return A.request('/api/notifications?limit=20');
+      },
+      markNotificationRead: function (id) {
+        return A.request('/api/notifications/' + encodeURIComponent(id) + '/read', { method: 'POST' });
+      },
+      markAllNotificationsRead: function () {
+        return A.request('/api/notifications/read-all', { method: 'POST' });
       }
     };
   }

@@ -69,6 +69,7 @@ const defaultWorkspace = {
     }
   ],
   invoicesList: [],
+  notifications: [],
   servicesList: [
     { id: 'srv-1', name: 'Signature Haircut & Beard Trim', duration: 45, buffer: 15, price: 10000, deposit: 2000, staff: 'Dele (Chair 1)', status: 'active', desc: 'Consultation, precision cut, beard sculpting, hot towel finish.' },
     { id: 'srv-2', name: 'Executive Low Taper Fade', duration: 35, buffer: 10, price: 8000, deposit: 2000, staff: 'Dele (Chair 1)', status: 'active', desc: 'Low skin taper, razor edge lineup, hair conditioning oil.' },
@@ -492,6 +493,174 @@ function updatePendingBadges() {
   renderQuietReviewRow(pendingCount);
 }
 
+
+// -------------------------------------------------------------
+// WORKSPACE NOTIFICATIONS
+// -------------------------------------------------------------
+function notificationTime(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (seconds < 60) return 'Just now';
+  if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+  if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
+  if (seconds < 7 * 86400) return Math.floor(seconds / 86400) + 'd ago';
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function updateNotificationBadges() {
+  const unread = (workspace.notifications || []).filter(item => !item.read).length;
+  document.querySelectorAll('.js-notify-badge').forEach(badge => {
+    badge.textContent = unread > 9 ? '9+' : String(unread);
+    badge.hidden = unread === 0;
+  });
+  document.querySelectorAll('.js-notify-toggle').forEach(button => {
+    button.setAttribute('aria-label', unread === 0 ? 'Notifications' : `Notifications, ${unread} unread`);
+  });
+}
+
+function ensureNotificationPanel() {
+  let panel = byId('notificationPanel');
+  if (!panel) {
+    panel = el('div', '', 'notification-panel');
+    panel.id = 'notificationPanel';
+    panel.hidden = true;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Notifications');
+    document.body.append(panel);
+  }
+  return panel;
+}
+
+function updateNotificationToggleState(open) {
+  document.querySelectorAll('.js-notify-toggle').forEach(button => {
+    button.setAttribute('aria-expanded', String(open));
+  });
+}
+
+function closeNotificationPanel() {
+  const panel = byId('notificationPanel');
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  updateNotificationToggleState(false);
+}
+
+function toggleNotificationPanel(force) {
+  const panel = ensureNotificationPanel();
+  const open = typeof force === 'boolean' ? force : panel.hidden;
+  if (!open) {
+    closeNotificationPanel();
+    return;
+  }
+  renderNotificationPanel();
+  panel.hidden = false;
+  updateNotificationToggleState(true);
+}
+
+function renderNotificationPanel() {
+  const panel = ensureNotificationPanel();
+  const items = workspace.notifications || [];
+  const unread = items.filter(item => !item.read).length;
+  panel.replaceChildren();
+
+  const head = el('div', '', 'notification-panel-head');
+  head.append(el('div', 'Notifications', 'notification-panel-title'));
+  if (unread > 0) {
+    const markAll = el('button', 'Mark all read', 'notification-mark-all');
+    markAll.type = 'button';
+    markAll.addEventListener('click', markAllNotificationsRead);
+    head.append(markAll);
+  }
+  panel.append(head);
+
+  const list = el('div');
+  if (!items.length) {
+    list.append(el('div', 'You are all caught up. New bookings, payments, and staff changes will appear here.', 'notification-empty'));
+  }
+
+  items.forEach(item => {
+    const button = el('button', '', 'notification-item' + (item.read ? '' : ' unread'));
+    button.type = 'button';
+    const top = el('div', '', 'notification-item-top');
+    top.append(el('span', item.title, 'notification-item-title'));
+    top.append(el('span', item.time || notificationTime(item.createdAt), 'notification-item-time'));
+    button.append(top);
+    if (item.body) button.append(el('div', item.body, 'notification-item-body'));
+    button.addEventListener('click', () => openNotification(item));
+    list.append(button);
+  });
+  panel.append(list);
+}
+
+async function openNotification(item) {
+  closeNotificationPanel();
+  if (!item.read) {
+    item.read = true;
+    save({
+      notifications: (workspace.notifications || []).map(entry => (
+        entry.id === item.id ? { ...entry, read: true } : entry
+      ))
+    });
+    updateNotificationBadges();
+    if (window.VelaLive && window.VelaLive.markNotificationRead) {
+      try {
+        await window.VelaLive.markNotificationRead(item.id);
+      } catch (error) {
+        /* The panel already reflects the read; the next load reconciles. */
+      }
+    }
+  }
+  const target = String(item.href || '').split('#')[1];
+  if (target) location.hash = target;
+}
+
+async function markAllNotificationsRead() {
+  save({ notifications: (workspace.notifications || []).map(item => ({ ...item, read: true })) });
+  updateNotificationBadges();
+  renderNotificationPanel();
+  if (window.VelaLive && window.VelaLive.markAllNotificationsRead) {
+    try {
+      await window.VelaLive.markAllNotificationsRead();
+    } catch (error) {
+      notify(liveError(error));
+    }
+  }
+}
+
+async function refreshNotifications() {
+  if (!window.VelaLive || !window.VelaLive.listNotifications) return;
+  try {
+    const result = await window.VelaLive.listNotifications();
+    save({
+      notifications: (result.notifications || []).map(item => ({
+        ...item,
+        body: item.body || '',
+        href: item.href || '',
+        time: notificationTime(item.createdAt)
+      }))
+    });
+    updateNotificationBadges();
+    const panel = byId('notificationPanel');
+    if (panel && !panel.hidden) renderNotificationPanel();
+  } catch (error) {
+    /* Keep the last known list when the refresh fails. */
+  }
+}
+
+document.querySelectorAll('.js-notify-toggle').forEach(button => {
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    toggleNotificationPanel();
+  });
+});
+document.addEventListener('click', event => {
+  if (event.target.closest('#notificationPanel, .js-notify-toggle')) return;
+  closeNotificationPanel();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeNotificationPanel();
+});
+updateNotificationBadges();
 
 function renderQuietReviewRow(count) {
   const pendingCount = typeof count === 'number'
@@ -3898,7 +4067,7 @@ function renderStaff() {
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
       <div>
         <h2 style="font-size:16px; font-weight:700; margin:0 0 2px;">Staff &amp; Access</h2>
-        <p style="font-size:12.5px; color:#666; margin:0;">People who can sign in to this workspace and what they can do.</p>
+        <p style="font-size:12.5px; color:#666; margin:0;">Change a role or remove access. Invitations are limited to the owner.</p>
       </div>
       <span style="font-size:11.5px; color:#777;">Signed in as ${escapeHtml(currentUser ? currentUser.name : 'team member')} · ${escapeHtml(roleLabels[currentUser && currentUser.role] || 'Staff')}</span>
     </div>
@@ -3918,6 +4087,7 @@ function renderStaff() {
     }));
     save({ staffList });
     renderPage();
+    refreshNotifications();
   };
 
   members.forEach(member => {
