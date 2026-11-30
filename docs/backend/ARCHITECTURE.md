@@ -495,7 +495,7 @@ Implementation notes:
 
 | Module | Endpoints | Week-1 status |
 | --- | --- | --- |
-| identity | `POST /auth/register`, `/verify-otp`, `/resend-otp`, `/login`, `/logout`, `/refresh`, `/forgot-password`, `/reset-password`, `GET /auth/me`, `PATCH /auth/profile` | Build; dashboard auth screens are demo-only today |
+| identity | `POST /auth/register/basic`, `/register/verify-otp`, `/register/store`, `/register/finalize`, `/resend-otp`, `/login`, `/logout`, `/refresh`, `/forgot-password`, `/reset-password`, `GET /auth/me` | Build; four-step wizard, 3 h access / 10-day refresh (see [ONBOARDING.md](./ONBOARDING.md)); dashboard auth screens are demo-only today |
 | staff | `GET/POST /staff`, `DELETE /staff/:id` | Build |
 | catalog | `/services` CRUD, `/services/provider/:slug`, `/service-categories` CRUD + reorder | Build |
 | catalog | `/auth/portfolio`, `/auth/portfolio/:index`, `/reviews/*` | Build |

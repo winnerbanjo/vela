@@ -1,6 +1,9 @@
 import type { PrismaClient } from '@prisma/client';
 
 const TABLES = [
+  'outbox_events',
+  'slug_reservations',
+  'signup_attempts',
   'audit_logs',
   'payment_events',
   'ledger_entries',

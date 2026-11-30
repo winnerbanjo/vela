@@ -33,6 +33,15 @@ enum MerchantStatus {
   closed
 }
 
+// Durable outbox rows move cross-module work (store provisioning) off the
+// request path without a broker. The unique key makes delivery idempotent.
+enum OutboxStatus {
+  pending
+  processing
+  processed
+  failed
+}
+
 enum OtpPurpose {
   verify_email
   login
@@ -153,11 +162,13 @@ model Merchant {
   slotIntervalMinutes     Int            @default(15) @map("slot_interval_minutes")
   holdTtlMinutes          Int            @default(15) @map("hold_ttl_minutes")
   status                  MerchantStatus @default(onboarding)
+  provisionedAt           DateTime?      @map("provisioned_at") @db.Timestamptz(6)
   createdAt               DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt               DateTime?      @map("deleted_at") @db.Timestamptz(6)
 
   users                User[]
+  slugReservation      SlugReservation?
   services             Service[]
   portfolioItems       PortfolioItem[]
   auditLogs            AuditLog[]
@@ -176,6 +187,68 @@ model Merchant {
   intakeTemplates      IntakeTemplate[]
 
   @@map("merchants")
+}
+
+// The reference implementation keeps an unverified signup in a separate auth
+// store (a TempUser). In this monolith it is the same database but a different
+// table, so no merchant or user exists until /register/finalize commits.
+model SignupAttempt {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String    @unique @db.VarChar(320)
+  phone           String    @db.VarChar(16)
+  country         String    @db.Char(2)
+  name            String    @db.VarChar(120)
+  passwordHash    String    @map("password_hash") @db.VarChar(255)
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  storeName       String?   @map("store_name") @db.VarChar(120)
+  storeSlug       String?   @map("store_slug") @db.VarChar(63)
+  category        String?   @db.VarChar(32)
+  address         String?   @db.VarChar(200)
+  currency        String?   @db.Char(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  reservation SlugReservation?
+
+  @@index([expiresAt])
+  @@map("signup_attempts")
+}
+
+// The single claim on a public store URL for both pending signups and live
+// merchants. A unique row per slug is what stops two wizards racing for the
+// same name; the merchants.slug unique index remains the final backstop.
+model SlugReservation {
+  slug       String    @id @db.VarChar(63)
+  signupId   String?   @unique @map("signup_id") @db.Uuid
+  merchantId String?   @unique @map("merchant_id") @db.Uuid
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  signup   SignupAttempt? @relation(fields: [signupId], references: [id], onDelete: Cascade)
+  merchant Merchant?      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("slug_reservations")
+}
+
+// Transactional outbox. Producers write in the same transaction as the state
+// change; a worker retries delivery, so a publish can never be lost.
+model OutboxEvent {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  topic       String       @db.VarChar(64)
+  aggregateId String       @map("aggregate_id") @db.Uuid
+  payload     Json
+  status      OutboxStatus @default(pending)
+  attempts    Int          @default(0)
+  availableAt DateTime     @default(now()) @map("available_at") @db.Timestamptz(6)
+  processedAt DateTime?    @map("processed_at") @db.Timestamptz(6)
+  lastError   String?      @map("last_error") @db.VarChar(500)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([topic, aggregateId])
+  @@index([status, availableAt])
+  @@map("outbox_events")
 }
 
 model User {

@@ -1,6 +1,7 @@
 import { ConfigError, loadConfig } from '../../platform/config.js';
 import { createPrismaClient } from '../../platform/db.js';
 import { createLogger } from '../../platform/logger.js';
+import { startOutboxScheduler } from '../../modules/onboarding/outbox.js';
 
 const HEARTBEAT_MS = 30_000;
 const SIGNALS = ['SIGINT', 'SIGTERM'] as const;
@@ -24,6 +25,17 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  // Store provisioning is delivered from the outbox every 30 seconds, so a
+  // failed publish retries without blocking signup.
+  const stopOutbox = startOutboxScheduler(prisma, {
+    onError: (error) => logger.error({ err: error }, 'outbox delivery failed'),
+    onResult: (result) => {
+      if (result.processed + result.retried + result.failed > 0) {
+        logger.info(result, 'outbox dispatched');
+      }
+    },
+  });
+
   logger.info({ heartbeatMs: HEARTBEAT_MS }, 'worker ready');
 
   const heartbeat = setInterval(() => {
@@ -40,6 +52,7 @@ async function main(): Promise<void> {
     shuttingDown = true;
     logger.info({ signal }, 'worker shutting down');
     clearInterval(heartbeat);
+    stopOutbox();
     await prisma.$disconnect();
     process.exit(0);
   };
