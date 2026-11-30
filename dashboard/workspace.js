@@ -26,6 +26,7 @@ const defaultWorkspace = {
   bio: 'Clean studio space for precision haircuts, low-taper fades, and executive portraits. We pride ourselves on punctuality, pristine hygiene, and exceptional craftsmanship.',
   phone: '+234 803 123 4567',
   email: 'hello@studioteni.ng',
+  timezone: 'Africa/Lagos',
   walkIns: 0,
   inboxMode: 'draft',
   lastPublishedAt: '24 Nov 2026, 14:10',
@@ -3944,6 +3945,7 @@ function renderMoney() {
 // -------------------------------------------------------------
 function renderBusinessInfo() {
   const container = el('div');
+  const storeUrl = workspace.slug ? `/p/${workspace.slug}` : '';
 
   const heroBar = el('div', '', 'page-hero-header');
   heroBar.innerHTML = `
@@ -3953,57 +3955,131 @@ function renderBusinessInfo() {
           <h1 class="page-hero-title">Business information</h1>
         </div>
         <div class="page-hero-subtitle">
-          The name, trade, location, and AI reply mode Vela uses for this business
+          Everything clients see on your storefront, booking page, and invoices
         </div>
       </div>
+      ${storeUrl ? `
+        <div class="page-hero-actions">
+          <a href="${escapeHtml(storeUrl)}" target="_blank" rel="noopener" class="page-hero-btn-secondary">View storefront ↗</a>
+        </div>
+      ` : ''}
     </div>
   `;
   container.append(heroBar);
 
-  const form = el('form', '', 'workspace-form');
+  const form = el('form', '', 'biz-form');
   form.innerHTML = `
-    <label>Business Name
-      <input type="text" name="name" value="${escapeHtml(workspace.name)}" required>
-    </label>
-    <label>Business Trade
-      <select name="trade">
-        <option value="barber" ${workspace.trade === 'barber' ? 'selected' : ''}>Barber & Grooming Studio</option>
-        <option value="photographer" ${workspace.trade === 'photographer' ? 'selected' : ''}>Photography & Production Studio</option>
-      </select>
-    </label>
-    <label>Studio Location
-      <input type="text" name="location" value="${escapeHtml(workspace.location)}" required>
-    </label>
-    <label>Default AI Response Mode
-      <select name="inboxMode">
-        <option value="draft" ${workspace.inboxMode === 'draft' ? 'selected' : ''}>Draft for me (I approve every message)</option>
-        <option value="routine" ${workspace.inboxMode === 'routine' ? 'selected' : ''}>Reply to routine enquiries automatically</option>
-        <option value="manual" ${workspace.inboxMode === 'manual' ? 'selected' : ''}>I'll handle this (manual only)</option>
-      </select>
-    </label>
-    <button type="submit" class="btn-approve">Save settings</button>
+    <section class="biz-card">
+      <div class="biz-card-head">
+        <h2>Storefront identity</h2>
+        <p>The public name, link, and description clients see when they book.</p>
+      </div>
+      <div class="biz-grid">
+        <label class="biz-field">Business name
+          <input type="text" name="name" value="${escapeHtml(workspace.name)}" required maxlength="120" autocomplete="organization">
+        </label>
+        <label class="biz-field">Store URL
+          <span class="biz-prefixed">
+            <span class="biz-prefix">vela.ng/p/</span>
+            <input type="text" name="slug" value="${escapeHtml(workspace.slug)}" required maxlength="63" pattern="[a-z0-9-]+" autocomplete="off">
+          </span>
+          <span class="biz-help">3–63 lowercase letters, numbers, or hyphens.</span>
+        </label>
+        <label class="biz-field">Business type
+          <select name="trade">
+            <option value="barber" ${workspace.trade === 'barber' ? 'selected' : ''}>Barber &amp; Grooming Studio</option>
+            <option value="photographer" ${workspace.trade === 'photographer' ? 'selected' : ''}>Photography &amp; Production Studio</option>
+          </select>
+        </label>
+        <label class="biz-field">Phone number
+          <input type="tel" name="phone" value="${escapeHtml(workspace.phone || '')}" maxlength="32" autocomplete="tel" placeholder="+234 803 123 4567">
+        </label>
+        <label class="biz-field biz-field-wide">About your business
+          <textarea name="bio" rows="4" maxlength="1000" placeholder="Tell clients what you do, what makes your studio different, and what to expect.">${escapeHtml(workspace.bio || '')}</textarea>
+          <span class="biz-help">Up to 1,000 characters. Shown on your public booking page.</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="biz-card">
+      <div class="biz-card-head">
+        <h2>Contact &amp; location</h2>
+        <p>Where clients find you and how they reach the studio.</p>
+      </div>
+      <div class="biz-grid">
+        <label class="biz-field biz-field-wide">Address
+          <input type="text" name="location" value="${escapeHtml(workspace.location || '')}" maxlength="200" autocomplete="street-address" placeholder="Street, area, city">
+        </label>
+        <label class="biz-field">Contact email
+          <input type="email" name="contactEmail" value="${escapeHtml(workspace.email || '')}" maxlength="320" autocomplete="email" placeholder="hello@yourstudio.com">
+        </label>
+        <label class="biz-field">Time zone
+          <input type="text" name="timezone" value="${escapeHtml(workspace.timezone || 'Africa/Lagos')}" maxlength="64" placeholder="Africa/Lagos">
+          <span class="biz-help">IANA name, used to show booking times correctly.</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="biz-card">
+      <div class="biz-card-head">
+        <h2>Inbox preference</h2>
+        <p>How Vela should handle routine customer messages from this business.</p>
+      </div>
+      <div class="biz-grid">
+        <label class="biz-field biz-field-wide">Default AI response mode
+          <select name="inboxMode">
+            <option value="draft" ${workspace.inboxMode === 'draft' ? 'selected' : ''}>Draft for me — I approve every message</option>
+            <option value="auto" ${workspace.inboxMode === 'routine' || workspace.inboxMode === 'auto' ? 'selected' : ''}>Reply to routine enquiries automatically</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <div class="biz-form-actions">
+      <span class="biz-save-note">Saving keeps your storefront private until you publish from Website.</span>
+      <button type="submit" class="btn-approve">Save changes</button>
+    </div>
   `;
+
   form.onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(form);
-    const newTrade = fd.get('trade');
-    const inboxMode = fd.get('inboxMode');
+    const newTrade = String(fd.get('trade') || workspace.trade);
+    const inboxMode = String(fd.get('inboxMode') || 'draft');
+    const slug = String(fd.get('slug') || '').trim().toLowerCase();
+    const name = String(fd.get('name') || '').trim();
     const tradeChanged = newTrade !== workspace.trade;
     const button = form.querySelector('button[type="submit"]');
+
+    if (!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(slug)) {
+      notify('Store URL must be 3–63 lowercase letters, numbers, or hyphens.');
+      return;
+    }
+
     if (button) { button.disabled = true; button.textContent = 'Saving…'; }
     try {
       if (!window.VelaLive || !window.VelaLive.patchMerchant) throw new Error('Live profile is unavailable.');
       const result = await window.VelaLive.patchMerchant({
-        name: fd.get('name').trim(),
+        name: name,
+        slug: slug,
         trade: newTrade,
-        location: fd.get('location').trim(),
-        inboxMode: inboxMode === 'routine' ? 'auto' : 'draft'
+        bio: String(fd.get('bio') || '').trim() || null,
+        location: String(fd.get('location') || '').trim() || null,
+        phone: String(fd.get('phone') || '').trim() || null,
+        contactEmail: String(fd.get('contactEmail') || '').trim() || null,
+        timezone: String(fd.get('timezone') || '').trim() || 'Africa/Lagos',
+        inboxMode: inboxMode === 'auto' ? 'auto' : 'draft'
       });
       save({
-        name: fd.get('name').trim(),
+        name: name,
+        slug: slug,
         trade: newTrade,
-        location: fd.get('location').trim(),
-        inboxMode,
+        bio: String(fd.get('bio') || '').trim(),
+        location: String(fd.get('location') || '').trim(),
+        phone: String(fd.get('phone') || '').trim(),
+        email: String(fd.get('contactEmail') || '').trim(),
+        timezone: String(fd.get('timezone') || '').trim(),
+        inboxMode: inboxMode === 'auto' ? 'routine' : 'draft',
         hasUnpublishedChanges: Boolean(result.merchant && result.merchant.hasUnpublishedChanges)
       });
       if (tradeChanged) {
@@ -4014,7 +4090,7 @@ function renderBusinessInfo() {
       renderPage();
     } catch (error) {
       notify(liveError(error));
-      if (button) { button.disabled = false; button.textContent = 'Save settings'; }
+      if (button) { button.disabled = false; button.textContent = 'Save changes'; }
     }
   };
   container.append(form);

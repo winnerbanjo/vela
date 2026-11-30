@@ -238,6 +238,7 @@
       bio: merchant.bio || '',
       phone: merchant.phone || '',
       email: merchant.contactEmail || '',
+      timezone: merchant.timezone || 'Africa/Lagos',
       currency: merchant.currency || 'NGN',
       inboxMode: merchant.inboxMode === 'auto' ? 'routine' : 'draft',
       customDomain: merchant.customDomain || '',
