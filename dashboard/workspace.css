@@ -50,13 +50,13 @@ body{height:100dvh}
   color: rgba(22, 24, 23, 0.5);
 }
 .main-workspace{min-width:0;background:#fff}
-.home-view,.workspace-page{width:min(100%,860px);margin-inline:auto;box-sizing:border-box;padding:clamp(24px,6vh,72px) clamp(16px,4vw,44px) 32px}
+.home-view,.workspace-page{width:100%;margin-inline:auto;box-sizing:border-box;padding:clamp(24px,6vh,72px) clamp(16px,4vw,44px) 32px}
 .home-view{justify-content:flex-start}
 .home-headline,.workspace-page h1{font-size:clamp(24px,3vw,36px);letter-spacing:-.04em;margin:0 0 20px;line-height:1.15}
 .prompt-input{min-height:60px}
 .suggestions-row{margin-top:12px}
 .updates-section{margin-top:32px}
-.workspace-page{overflow-y:auto}
+.workspace-page{overflow-y:auto;max-width:1440px;padding:clamp(24px,4vh,48px) clamp(20px,3vw,48px) 40px}
 .workspace-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 0;border-bottom:1px solid #deded9;font-size:13.5px}
 .workspace-row p{margin:4px 0;color:#555;font-size:12.5px}
 .section-link{color:#285731;font-weight:600;font-size:12.5px;text-decoration:none}

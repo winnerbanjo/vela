@@ -1579,32 +1579,38 @@ function renderWebsite() {
     content.append(wrap);
   } else if (activeWebsiteSection === 'booking') {
     const wrap = el('div', '', 'workspace-form');
+    const availability = workspace.availability || {};
+    const leadTime = availability.leadTimeMinutes ?? 120;
+    const leadOptions = [
+      { value: 0, label: 'No minimum' },
+      { value: 60, label: '1 hour before slot' },
+      { value: 120, label: '2 hours before slot' },
+      { value: 240, label: '4 hours before slot' },
+      { value: 1440, label: '24 hours in advance' }
+    ];
+    if (!leadOptions.some(option => option.value === leadTime)) {
+      leadOptions.push({ value: leadTime, label: `${leadTime} minutes before slot` });
+    }
     wrap.innerHTML = `
-      <label>Buffer Time Between Appointments
-        <select>
-          <option value="15" selected>15 minutes cleanup & prep</option>
-          <option value="20">20 minutes</option>
-          <option value="30">30 minutes</option>
+      <label>Minimum Lead Time for Online Bookings
+        <select id="bookingLeadTime">
+          ${leadOptions.map(option => `<option value="${option.value}" ${option.value === leadTime ? 'selected' : ''}>${option.label}</option>`).join('')}
         </select>
       </label>
-      <label>Minimum Lead Time for Online Bookings
-        <select>
-          <option value="2" selected>2 hours before slot</option>
-          <option value="4">4 hours before slot</option>
-          <option value="24">24 hours in advance</option>
+      <label>Buffer Time Between Appointments
+        <select disabled style="opacity:.65;">
+          <option selected>Set per service in Services</option>
         </select>
       </label>
       <label>Cancellation & Rescheduling Policy
-        <select>
-          <option value="4" selected>Free reschedule up to 4 hours prior</option>
-          <option value="12">Up to 12 hours prior</option>
-          <option value="24">Up to 24 hours prior</option>
+        <select disabled style="opacity:.65;">
+          <option selected>Policy editing is not available yet</option>
         </select>
       </label>
       <div style="background:#f4f4f1; padding:12px; border-radius:10px; font-size:12px; line-height:1.5;">
-        🔒 <strong>Deposit Enforcement:</strong> Required deposits are processed via Paystack and automatically credited to your GTBank account. The remaining balance is marked as due on arrival.
+        🔒 <strong>Deposit Enforcement:</strong> Required deposits are processed via Paystack and credited to your connected payout account. The remaining balance is marked as due on arrival.
       </div>
-      <button class="btn-approve" onclick="notify('Booking terms saved.');">Save booking policy</button>
+      <button class="btn-approve" onclick="saveBookingPolicy()">Save booking policy</button>
     `;
     content.append(wrap);
   } else if (activeWebsiteSection === 'gallery') {
@@ -1657,12 +1663,13 @@ function renderWebsite() {
           </table>
         </div>
 
-        <div style="display:flex; gap:8px; margin-top:12px; align-items:center;">
-          <button class="btn-approve" onclick="verifyCustomDomain()">Verify DNS Record</button>
+        <div style="display:flex; gap:8px; margin-top:12px; align-items:center; flex-wrap:wrap;">
+          <button class="btn-approve" onclick="saveCustomDomain()">Save domain</button>
           <span style="font-size:11.5px; color:${workspace.customDomainVerified ? '#15803d' : '#854d0e'}; font-weight:600;">
-            ${workspace.customDomainVerified ? '✓ Domain connected & SSL active' : 'Awaiting DNS verification'}
+            ${workspace.customDomainVerified ? '✓ Domain connected & SSL active' : 'DNS verification is pending'}
           </span>
         </div>
+        <p style="font-size:11.5px; color:#777; margin:8px 0 0;">Saving stores the domain. Automatic DNS verification is still being built.</p>
       </div>
     `;
     content.append(wrap);
@@ -1672,15 +1679,48 @@ function renderWebsite() {
   return container;
 }
 
-function verifyCustomDomain() {
-  const dom = byId('customDomainInput')?.value.trim();
+async function saveBookingPolicy() {
+  if (!window.VelaLive || !window.VelaLive.saveAvailability) {
+    notify('Booking policy is unavailable right now.');
+    return;
+  }
+  const select = byId('bookingLeadTime');
+  const leadTimeMinutes = parseInt(select?.value || '120', 10);
+  const availability = workspace.availability || {};
+  const rules = (availability.rules || []).map(rule => ({
+    weekday: rule.weekday,
+    startMinute: rule.startMinute,
+    endMinute: rule.endMinute
+  }));
+
+  try {
+    await window.VelaLive.saveAvailability({ rules, leadTimeMinutes });
+    workspace.availability = { ...availability, leadTimeMinutes, rules: availability.rules || [] };
+    save({ availability: workspace.availability });
+    notify('Booking lead time saved.');
+  } catch (error) {
+    notify(liveError(error));
+  }
+}
+
+async function saveCustomDomain() {
+  const dom = (byId('customDomainInput')?.value || '').trim().toLowerCase();
   if (!dom) {
     notify('Please enter your custom domain first.');
     return;
   }
-  save({ customDomain: dom, customDomainVerified: true });
-  notify(`✓ DNS Verified! https://${dom} is now configured with auto-renewing SSL.`);
-  renderPage();
+  if (!window.VelaLive || !window.VelaLive.setMerchantDomain) {
+    notify('Domain settings are unavailable right now.');
+    return;
+  }
+  try {
+    const result = await window.VelaLive.setMerchantDomain(dom);
+    save({ customDomain: result.customDomain, customDomainVerified: false });
+    notify('Domain saved. Add the DNS record; verification is still pending.');
+    renderPage();
+  } catch (error) {
+    notify(liveError(error));
+  }
 }
 
 // -------------------------------------------------------------
@@ -1737,6 +1777,9 @@ function renderServices() {
           ₦${s.deposit.toLocaleString()} deposit
         </div>
         <div style="display:flex; gap:6px; margin-top:4px;">
+          <button class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="editService('${s.id}')">
+            Edit
+          </button>
           <button class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="archiveService('${s.id}')">
             ${s.status === 'active' ? 'Archive' : 'Restore'}
           </button>
@@ -1776,6 +1819,45 @@ async function openAddServiceModal() {
       depositKobo: deposit * 100
     });
     notify(`Added "${name.trim()}" to the catalogue.`);
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
+}
+
+async function editService(id) {
+  const svc = (workspace.servicesList || []).find(s => s.id === id);
+  if (!svc) return;
+  if (!window.VelaLive || !window.VelaLive.updateService) {
+    notify('Live services are unavailable right now.');
+    return;
+  }
+
+  const name = prompt('Service name:', svc.name);
+  if (!name || !name.trim()) return;
+  const priceRaw = prompt('Price in Naira:', String(svc.price));
+  const price = parseInt(priceRaw, 10);
+  if (!Number.isFinite(price) || price <= 0) {
+    notify('Enter a valid price in Naira.');
+    return;
+  }
+  const depositRaw = prompt('Required deposit in Naira:', String(svc.deposit));
+  const deposit = Math.max(0, Math.min(Number.isFinite(parseInt(depositRaw, 10)) ? parseInt(depositRaw, 10) : 0, price));
+  const durationRaw = prompt('Duration in minutes:', String(svc.duration));
+  const duration = parseInt(durationRaw, 10);
+  if (!Number.isFinite(duration) || duration < 5) {
+    notify('Duration must be at least 5 minutes.');
+    return;
+  }
+
+  try {
+    await window.VelaLive.updateService(id, {
+      name: name.trim(),
+      priceKobo: price * 100,
+      depositKobo: deposit * 100,
+      durationMinutes: duration
+    });
+    notify(`Service "${name.trim()}" updated.`);
     window.VelaLive.refresh();
   } catch (error) {
     notify(liveError(error));
@@ -1933,50 +2015,12 @@ function renderGallery() {
       </label>
     </div>
 
-    <div style="margin-top:14px; display:flex; gap:10px; align-items:center;">
-      <input type="file" id="lookFileInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
-      <button class="btn-approve" onclick="byId('lookFileInput').click()">Choose phone photo...</button>
-      <span id="uploadStatusText" style="font-size:12px; color:#666;">No file selected</span>
+    <div style="margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <button class="btn-approve" onclick="addPortfolioLook()">Add look by image URL</button>
+      <span style="font-size:12px; color:#666;">Use a public HTTPS image link. Direct uploads need an image host.</span>
     </div>
   `;
   container.append(uploader);
-
-  setTimeout(() => {
-    const fileInput = byId('lookFileInput');
-    if (fileInput) {
-      fileInput.onchange = () => {
-        const file = fileInput.files[0];
-        if (!file) return;
-        const consent = byId('clientConsentCheck').checked;
-        if (!consent) {
-          notify('Please confirm client permission before publishing.');
-          return;
-        }
-        byId('uploadStatusText').textContent = `Reading ${file.name}...`;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const title = byId('newLookTitle').value.trim() || 'New Studio Style';
-          const [svcId, svcName] = (byId('newLookService').value || 'srv-1|Haircut').split('|');
-          const newPhoto = {
-            id: 'look-' + Date.now().toString(36),
-            title,
-            serviceId: svcId,
-            serviceName: svcName,
-            category: 'Lookbook',
-            src: reader.result,
-            isCover: false
-          };
-          save({
-            photos: [newPhoto, ...workspace.photos],
-            hasUnpublishedChanges: true
-          });
-          notify(`Added "${title}" attached to ${svcName}!`);
-          renderPage();
-        };
-        reader.readAsDataURL(file);
-      };
-    }
-  }, 50);
 
   const grid = el('div', '', 'gallery-grid');
   for (const photo of workspace.photos) {
@@ -2013,13 +2057,53 @@ function testBookLook(lookId, serviceName) {
   openLivePreviewModal('mobile');
 }
 
-function deleteLook(lookId) {
-  save({
-    photos: workspace.photos.filter(p => p.id !== lookId),
-    hasUnpublishedChanges: true
-  });
-  notify('Look removed from gallery.');
-  renderPage();
+async function addPortfolioLook() {
+  if (!window.VelaLive || !window.VelaLive.createPortfolioItem) {
+    notify('Portfolio is unavailable right now.');
+    return;
+  }
+  const title = (byId('newLookTitle')?.value || '').trim();
+  if (!title) {
+    notify('Add a style name first.');
+    return;
+  }
+  const consent = byId('clientConsentCheck')?.checked;
+  if (!consent) {
+    notify('Please confirm client permission before publishing.');
+    return;
+  }
+  const imageUrl = (prompt('Public HTTPS image URL:', 'https://') || '').trim();
+  if (!/^https:\/\//i.test(imageUrl)) {
+    notify('Use a public HTTPS image URL.');
+    return;
+  }
+  const [serviceId] = (byId('newLookService')?.value || '').split('|');
+  try {
+    await window.VelaLive.createPortfolioItem({
+      title,
+      imageUrl,
+      serviceId: serviceId || null,
+      isCover: false
+    });
+    notify(`Added "${title}" to the lookbook.`);
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
+}
+
+async function deleteLook(lookId) {
+  if (!window.VelaLive || !window.VelaLive.deletePortfolioItem) {
+    notify('Portfolio is unavailable right now.');
+    return;
+  }
+  try {
+    await window.VelaLive.deletePortfolioItem(lookId);
+    notify('Look removed from gallery.');
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
 }
 
 // =============================================================
@@ -2982,7 +3066,10 @@ function renderBookings() {
           <span style="font-family:'JetBrains Mono'; font-size:11px; color:#888;">#${b.id}</span>
           <div class="agenda-client-name">${b.clientName}</div>
         </div>
-        <div class="agenda-slot-time">${b.dateSlot}</div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+          <span class="inbox-status-tag" style="${b.apiStatus === 'cancelled' ? 'background:#fee2e2;color:#991b1b;' : b.apiStatus === 'completed' ? 'background:#dcfce7;color:#166534;' : 'background:#f4f4f1;color:#555;'}">${b.status}</span>
+          <div class="agenda-slot-time">${b.dateSlot}</div>
+        </div>
       </div>
       <div class="agenda-meta">
         <span>✂️ <strong>${b.serviceName}</strong></span>
@@ -2993,6 +3080,10 @@ function renderBookings() {
       <div class="agenda-actions">
         <button class="btn-secondary" style="font-size:11.5px; padding:4px 10px;" onclick="location.hash='clients'">View client profile</button>
         <button class="btn-secondary" style="font-size:11.5px; padding:4px 10px;" onclick="location.hash='money'">View balance in Money</button>
+        ${b.apiStatus === 'confirmed' ? `
+          <button class="btn-secondary" style="font-size:11.5px; padding:4px 10px;" onclick="rescheduleBooking('${b.apiId}')">Reschedule</button>
+          <button class="btn-secondary" style="font-size:11.5px; padding:4px 10px; color:#b91c1c;" onclick="cancelBooking('${b.apiId}')">Cancel</button>
+        ` : ''}
         ${b.clientPhone ? `<a href="https://wa.me/${b.clientPhone.replace(/[^0-9]/g,'')}" target="_blank" class="section-link" style="align-self:center; margin-left:auto;">Message WhatsApp</a>` : ''}
       </div>
     `;
@@ -3001,6 +3092,47 @@ function renderBookings() {
   container.append(list);
 
   return container;
+}
+
+async function rescheduleBooking(apiId) {
+  if (!window.VelaLive || !window.VelaLive.rescheduleBooking) {
+    notify('Live bookings are unavailable right now.');
+    return;
+  }
+  const suggested = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const pad = value => String(value).padStart(2, '0');
+  const defaultValue = `${suggested.getFullYear()}-${pad(suggested.getMonth() + 1)}-${pad(suggested.getDate())}T10:00`;
+  const value = prompt('New date and time (YYYY-MM-DDTHH:mm):', defaultValue);
+  if (!value) return;
+  const startsAt = new Date(value);
+  if (Number.isNaN(startsAt.getTime()) || startsAt <= new Date()) {
+    notify('Pick a valid time in the future.');
+    return;
+  }
+
+  try {
+    await window.VelaLive.rescheduleBooking(apiId, startsAt.toISOString());
+    notify('Booking rescheduled.');
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
+}
+
+async function cancelBooking(apiId) {
+  if (!window.VelaLive || !window.VelaLive.cancelBooking) {
+    notify('Live bookings are unavailable right now.');
+    return;
+  }
+  if (!confirm('Cancel this booking? The slot will be released immediately.')) return;
+  const reason = prompt('Reason (optional):', '') || '';
+  try {
+    await window.VelaLive.cancelBooking(apiId, reason.trim());
+    notify('Booking cancelled and slot released.');
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
 }
 
 // -------------------------------------------------------------
@@ -3340,6 +3472,50 @@ function renderMoney() {
     </table>
   `;
   container.append(ledger);
+
+  const payments = workspace.paymentsList || [];
+  const paymentSection = el('div');
+  paymentSection.style.marginTop = '28px';
+  paymentSection.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <div>
+        <h3 style="margin:0; font-size:15px; font-weight:700;">Recorded payments</h3>
+        <p style="margin:3px 0 0; font-size:12px; color:#666;">Verified gateway payments linked to your invoices.</p>
+      </div>
+    </div>
+    <div style="border:1px solid #deded9; border-radius:12px; overflow:hidden;">
+      <table class="ledger-table">
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Channel</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Paid</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${payments.length ? payments.map(payment => {
+            const badge = payment.status === 'succeeded'
+              ? 'background:#dcfce7; color:#166534;'
+              : payment.status === 'failed'
+                ? 'background:#fee2e2; color:#991b1b;'
+                : 'background:#fef3c7; color:#92400e;';
+            return `
+              <tr>
+                <td><strong style="font-family:'JetBrains Mono';">${escapeHtml(payment.reference)}</strong></td>
+                <td>${escapeHtml(payment.channel)}</td>
+                <td><strong>₦${payment.amount.toLocaleString()}</strong></td>
+                <td><span class="inbox-status-tag" style="${badge}">${escapeHtml(payment.status)}</span></td>
+                <td>${escapeHtml(payment.paidAt || '—')}</td>
+              </tr>
+            `;
+          }).join('') : '<tr><td colspan="5" style="text-align:center; color:#666; padding:24px;">No gateway payments recorded yet.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `;
+  container.append(paymentSection);
 
   return container;
 }

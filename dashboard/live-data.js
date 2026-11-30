@@ -85,7 +85,10 @@
       A.request('/api/bookings?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to)),
       A.request('/api/staff'),
       A.request('/api/invoices?limit=100'),
-      A.request('/api/conversations?limit=100')
+      A.request('/api/conversations?limit=100'),
+      A.request('/api/portfolio'),
+      A.request('/api/payments?limit=50'),
+      A.request('/api/availability/rules')
     ]);
     return {
       merchant: results[0].merchant,
@@ -93,7 +96,10 @@
       bookings: results[2].bookings || [],
       staff: results[3].staff || [],
       invoices: results[4].invoices || [],
-      conversations: results[5].conversations || []
+      conversations: results[5].conversations || [],
+      portfolio: results[6].items || [],
+      payments: results[7].payments || [],
+      availability: results[8]
     };
   }
 
@@ -126,6 +132,8 @@
       var assigned = booking.staffId ? staffById[booking.staffId] : null;
       return {
         id: booking.reference,
+        apiId: booking.id,
+        apiStatus: booking.status,
         clientName: booking.clientName,
         clientPhone: booking.clientPhone || '',
         clientEmail: booking.clientEmail || '',
@@ -179,6 +187,34 @@
       return conversation.channel === 'agent';
     });
 
+    var paymentsList = data.payments.map(function (payment) {
+      return {
+        id: payment.id,
+        reference: payment.reference,
+        amount: naira(payment.amountKobo),
+        currency: payment.currency,
+        status: payment.status,
+        channel: payment.channel || 'Gateway',
+        paidAt: payment.paidAt
+          ? new Date(payment.paidAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+          : ''
+      };
+    });
+
+    var photos = data.portfolio.map(function (item) {
+      var service = item.serviceId ? servicesById[item.serviceId] : null;
+      return {
+        id: item.id,
+        title: item.title,
+        serviceId: item.serviceId || '',
+        serviceName: service ? service.name : 'Unattached',
+        category: 'Lookbook',
+        src: item.imageUrl,
+        isCover: Boolean(item.isCover),
+        caption: item.caption || ''
+      };
+    });
+
     return {
       name: merchant.name,
       slug: merchant.slug,
@@ -198,6 +234,9 @@
       bookingsList: bookingsList,
       invoicesList: invoicesList,
       conversations: conversationsList,
+      availability: data.availability,
+      paymentsList: paymentsList,
+      photos: photos,
       agentConversationId: agentConversation ? agentConversation.id : null,
       staffList: data.staff.map(function (member) {
         return { id: member.id, name: member.name, role: member.role };
@@ -219,8 +258,38 @@
       createService: function (service) {
         return A.request('/api/services', { method: 'POST', body: service });
       },
+      updateService: function (id, service) {
+        return A.request('/api/services/' + encodeURIComponent(id), { method: 'PATCH', body: service });
+      },
       createWalkIn: function (booking) {
         return A.request('/api/bookings/walk-in', { method: 'POST', body: booking });
+      },
+      rescheduleBooking: function (id, startsAt) {
+        return A.request('/api/bookings/' + encodeURIComponent(id) + '/reschedule', {
+          method: 'POST',
+          body: { startsAt: startsAt }
+        });
+      },
+      cancelBooking: function (id, reason) {
+        return A.request('/api/bookings/' + encodeURIComponent(id) + '/cancel', {
+          method: 'POST',
+          body: { reason: reason || undefined }
+        });
+      },
+      createPortfolioItem: function (item) {
+        return A.request('/api/portfolio', { method: 'POST', body: item });
+      },
+      deletePortfolioItem: function (id) {
+        return A.request('/api/portfolio/' + encodeURIComponent(id), { method: 'DELETE' });
+      },
+      saveAvailability: function (rules) {
+        return A.request('/api/availability/rules', { method: 'PUT', body: rules });
+      },
+      setMerchantDomain: function (domain) {
+        return A.request('/api/merchant/domain', { method: 'POST', body: { domain: domain } });
+      },
+      verifyMerchantDomain: function () {
+        return A.request('/api/merchant/domain/verify', { method: 'POST' });
       },
       getConversation: function (id) {
         return A.request('/api/conversations/' + encodeURIComponent(id));

@@ -172,6 +172,53 @@ async function main(): Promise<void> {
     serviceIds.set(seed.name, service.id);
   }
 
+  const portfolioSeeds = [
+    {
+      title: 'Executive Low Taper Transformation',
+      caption: 'Clean low taper with a sharp lineup.',
+      imageUrl: 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=600&h=400&fit=crop',
+      serviceName: 'Executive Low Taper Fade',
+      isCover: true,
+      sortOrder: 1,
+    },
+    {
+      title: 'Signature Fade & Beard Care',
+      caption: 'Signature cut finished with beard sculpting.',
+      imageUrl: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=600&h=400&fit=crop',
+      serviceName: 'Signature Haircut & Beard Trim',
+      isCover: false,
+      sortOrder: 2,
+    },
+    {
+      title: 'Executive Studio Portrait',
+      caption: 'Corporate portrait from a studio session.',
+      imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&h=400&fit=crop',
+      serviceName: 'Studio Portrait Session',
+      isCover: false,
+      sortOrder: 3,
+    },
+  ];
+
+  for (const seed of portfolioSeeds) {
+    const existing = await prisma.portfolioItem.findFirst({
+      where: { merchantId: merchant.id, title: seed.title, deletedAt: null },
+      select: { id: true },
+    });
+    const data = {
+      title: seed.title,
+      caption: seed.caption,
+      imageUrl: seed.imageUrl,
+      serviceId: serviceIds.get(seed.serviceName) ?? null,
+      isCover: seed.isCover,
+      sortOrder: seed.sortOrder,
+    };
+    if (existing) {
+      await prisma.portfolioItem.update({ where: { id: existing.id }, data });
+    } else {
+      await prisma.portfolioItem.create({ data: { merchantId: merchant.id, ...data } });
+    }
+  }
+
   const at = (days: number, hour: number): Date => {
     const date = new Date(now);
     date.setDate(date.getDate() + days);
@@ -245,6 +292,8 @@ async function main(): Promise<void> {
         startsAt: seed.startsAt,
         endsAt,
         status: 'confirmed',
+        cancelledAt: null,
+        cancelReason: null,
         source: seed.source,
         priceKobo: BigInt(serviceSeed.priceKobo),
         depositKobo: BigInt(serviceSeed.depositKobo),
@@ -291,7 +340,7 @@ async function main(): Promise<void> {
   ];
 
   for (const seed of invoiceSeeds) {
-    await prisma.invoice.upsert({
+    const invoice = await prisma.invoice.upsert({
       where: { merchantId_number: { merchantId: merchant.id, number: seed.number } },
       create: {
         merchantId: merchant.id,
@@ -320,6 +369,30 @@ async function main(): Promise<void> {
         voidedAt: null,
       },
     });
+
+    if (seed.number === 1) {
+      await prisma.payment.upsert({
+        where: { reference: 'DEMO-HORIZON-HEADSHOTS' },
+        create: {
+          merchantId: merchant.id,
+          invoiceId: invoice.id,
+          provider: 'paystack',
+          settlementMode: 'platform',
+          reference: 'DEMO-HORIZON-HEADSHOTS',
+          amountKobo: BigInt(seed.paidKobo),
+          status: 'succeeded',
+          channel: 'card',
+          paidAt: now,
+        },
+        update: {
+          invoiceId: invoice.id,
+          amountKobo: BigInt(seed.paidKobo),
+          status: 'succeeded',
+          channel: 'card',
+          paidAt: now,
+        },
+      });
+    }
   }
 
   const conversationSeeds = [
