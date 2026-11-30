@@ -4039,40 +4039,11 @@ function renderBusinessInfo() {
 // -------------------------------------------------------------
 function renderStaff() {
   const container = el('div');
-
-  const heroBar = el('div', '', 'page-hero-header');
-  heroBar.innerHTML = `
-    <div class="page-hero-main">
-      <div class="page-hero-title-group">
-        <div class="page-hero-title-row">
-          <h1 class="page-hero-title">Staff</h1>
-        </div>
-        <div class="page-hero-subtitle">
-          People who can sign in to this workspace and what they can do
-        </div>
-      </div>
-    </div>
-  `;
-  container.append(heroBar);
-
-  const team = el('div');
   const members = workspace.staffList || [];
   const currentUser = workspace.currentUser || null;
   const isOwner = Boolean(currentUser && currentUser.role === 'owner');
   const roleLabels = { owner: 'Owner', staff: 'Staff', front_desk: 'Front desk' };
   const statusLabels = { active: 'Active', invited: 'Invited', suspended: 'Suspended' };
-
-  const teamHeader = el('div');
-  teamHeader.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-      <div>
-        <h2 style="font-size:16px; font-weight:700; margin:0 0 2px;">Staff &amp; Access</h2>
-        <p style="font-size:12.5px; color:#666; margin:0;">Change a role or remove access. Invitations are limited to the owner.</p>
-      </div>
-      <span style="font-size:11.5px; color:#777;">Signed in as ${escapeHtml(currentUser ? currentUser.name : 'team member')} · ${escapeHtml(roleLabels[currentUser && currentUser.role] || 'Staff')}</span>
-    </div>
-  `;
-  team.append(teamHeader);
 
   const refreshTeam = async () => {
     const result = await window.VelaLive.listStaff();
@@ -4090,120 +4061,238 @@ function renderStaff() {
     refreshNotifications();
   };
 
-  members.forEach(member => {
-    const card = el('div', '', 'channel-connection-card');
-    const initial = (member.name || '?').trim().charAt(0).toUpperCase();
-    const canManage = isOwner && member.role !== 'owner';
-    const status = statusLabels[member.status] || member.status || 'Active';
-    const lastSeen = member.lastLoginAt
-      ? new Date(member.lastLoginAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-      : 'Never signed in';
-    card.innerHTML = `
-      <div style="display:flex; align-items:center; gap:14px;">
-        <div style="width:40px; height:40px; border-radius:50%; background:#eef2e6; color:#3f4a2c; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px;">${escapeHtml(initial)}</div>
-        <div class="channel-details">
-          <div style="font-weight:700; font-size:14px;">${escapeHtml(member.name)}${currentUser && currentUser.id === member.id ? ' <span style="font-weight:500; color:#777;">(you)</span>' : ''}</div>
-          <div style="font-size:12.5px; color:#555;">${escapeHtml(member.email)}</div>
-          <div style="font-size:11px; color:#777; margin-top:2px;">
-            ${escapeHtml(status)} · Last sign-in: ${escapeHtml(lastSeen)}
-          </div>
-        </div>
-      </div>
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        ${canManage ? `
-          <select data-staff-role="${escapeHtml(member.id)}" style="font-size:12px; padding:6px 10px; border:1px solid #deded9; border-radius:8px; background:#fff;">
-            <option value="staff" ${member.role === 'staff' ? 'selected' : ''}>Staff</option>
-            <option value="front_desk" ${member.role === 'front_desk' ? 'selected' : ''}>Front desk</option>
-          </select>
-          <button type="button" class="btn-secondary" style="font-size:12px; padding:6px 12px;" data-remove-staff="${escapeHtml(member.id)}" data-staff-name="${escapeHtml(member.name)}">Remove</button>
-        ` : `<span style="font-size:12px; font-weight:600; color:#555;">${escapeHtml(roleLabels[member.role] || member.role)}</span>`}
-      </div>
-    `;
-    team.append(card);
-
-    if (canManage) {
-      const roleSelect = card.querySelector('[data-staff-role]');
-      roleSelect.onchange = async () => {
-        roleSelect.disabled = true;
-        try {
-          await window.VelaLive.updateStaff(member.id, { role: roleSelect.value });
-          notify(`${member.name}'s role updated.`);
-          await refreshTeam();
-        } catch (error) {
-          notify(liveError(error));
-          roleSelect.value = member.role;
-          roleSelect.disabled = false;
+  async function openAddStaffDialog() {
+    const values = await appDialog({
+      title: 'Add a staff member',
+      message: 'Create a workspace login for someone on your team. They sign in with a one-time code.',
+      confirmLabel: 'Add staff',
+      cancelLabel: 'Cancel',
+      fields: [
+        { name: 'name', label: 'Full name', placeholder: 'e.g. Ada Obi', required: true, maxLength: 120, autocomplete: 'name' },
+        { name: 'email', label: 'Email address', type: 'email', placeholder: 'ada@example.com', required: true, maxLength: 320, autocomplete: 'email' },
+        { name: 'phone', label: 'Phone number (optional)', type: 'tel', placeholder: '0801 234 5678', maxLength: 32, autocomplete: 'tel' },
+        {
+          name: 'role',
+          label: 'Role',
+          type: 'select',
+          options: [
+            { value: 'staff', label: 'Staff — bookings and inbox' },
+            { value: 'front_desk', label: 'Front desk — bookings and inbox' }
+          ]
         }
-      };
-      const removeButton = card.querySelector('[data-remove-staff]');
-      removeButton.onclick = async () => {
-        const confirmed = await appConfirm(`${member.name} will be signed out immediately and lose access to this workspace. Their bookings and history stay intact.`, {
-          title: `Remove ${member.name}?`,
-          confirmLabel: 'Remove staff member',
-          destructive: true
-        });
-        if (!confirmed) return;
-        removeButton.disabled = true;
-        try {
-          await window.VelaLive.removeStaff(member.id);
-          notify(`${member.name} was removed from your staff.`);
-          await refreshTeam();
-        } catch (error) {
-          notify(liveError(error));
-          removeButton.disabled = false;
-        }
-      };
-    }
-  });
-
-  if (isOwner) {
-    const inviteForm = el('form', '', 'workspace-form');
-    inviteForm.style.marginTop = '16px';
-    inviteForm.innerHTML = `
-      <h3 style="font-size:14px; font-weight:700; margin:0;">Invite a staff member</h3>
-      <p style="font-size:12.5px; color:#666; margin:-8px 0 0;">Vela creates the account and gives you a six-digit code to share with them.</p>
-      <label>Full name
-        <input type="text" name="name" required minlength="2" maxlength="120" autocomplete="name">
-      </label>
-      <label>Email
-        <input type="email" name="email" required maxlength="320" autocomplete="email">
-      </label>
-      <label>Phone (optional)
-        <input type="tel" name="phone" maxlength="32" autocomplete="tel">
-      </label>
-      <label>Role
-        <select name="role">
-          <option value="staff">Staff — bookings and inbox</option>
-          <option value="front_desk">Front desk — bookings and inbox</option>
-        </select>
-      </label>
-      <button type="submit" class="btn-approve">Send invitation</button>
-    `;
-    inviteForm.onsubmit = async e => {
-      e.preventDefault();
-      const fd = new FormData(inviteForm);
-      const button = inviteForm.querySelector('button[type="submit"]');
-      if (button) { button.disabled = true; button.textContent = 'Inviting…'; }
-      try {
-        const result = await window.VelaLive.inviteStaff({
-          name: String(fd.get('name') || '').trim(),
-          email: String(fd.get('email') || '').trim(),
-          role: fd.get('role') || 'staff',
-          phone: String(fd.get('phone') || '').trim() || undefined
-        });
-        const code = result && result.devCode ? ` Invitation code: ${result.devCode}` : '';
-        notify(`${(result && result.message) || 'Invitation created.'}${code}`);
-        await refreshTeam();
-      } catch (error) {
-        notify(liveError(error));
-        if (button) { button.disabled = false; button.textContent = 'Send invitation'; }
+      ],
+      validate: input => {
+        if (!input.name || input.name.trim().length < 2) return 'Enter the staff member\'s full name.';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(input.email || '').trim())) return 'Enter a valid email address.';
+        return null;
       }
-    };
-    team.append(inviteForm);
+    });
+    if (!values) return;
+
+    try {
+      const result = await window.VelaLive.inviteStaff({
+        name: String(values.name || '').trim(),
+        email: String(values.email || '').trim(),
+        role: values.role || 'staff',
+        phone: String(values.phone || '').trim() || undefined
+      });
+      await refreshTeam();
+      const code = result && result.devCode ? ` Invitation code: ${result.devCode}.` : '';
+      await appAlert(`${(result && result.message) || 'Invitation created.'}${code}`, {
+        title: 'Staff member added',
+        confirmLabel: 'Done'
+      });
+    } catch (error) {
+      await appAlert(liveError(error), { title: 'Could not add staff', confirmLabel: 'Close' });
+    }
   }
 
-  container.append(team);
+  const heroBar = el('div', '', 'page-hero-header');
+  heroBar.innerHTML = `
+    <div class="page-hero-main">
+      <div class="page-hero-title-group">
+        <div class="page-hero-title-row">
+          <h1 class="page-hero-title">Staff</h1>
+        </div>
+        <div class="page-hero-subtitle">
+          Shop staff, their roles, and the access each person has
+        </div>
+      </div>
+      ${isOwner ? '<div class="page-hero-actions"><button type="button" class="page-hero-btn-primary" id="addStaffBtn">+ Add staff</button></div>' : ''}
+    </div>
+  `;
+  container.append(heroBar);
+  const addStaffButton = heroBar.querySelector('#addStaffBtn');
+  if (addStaffButton) addStaffButton.onclick = openAddStaffDialog;
 
+  const tableCard = el('div', '', 'staff-table-card');
+
+  const head = el('div', '', 'staff-table-head');
+  const activeCount = members.filter(member => member.status === 'active').length;
+  head.innerHTML = `
+    <div>
+      <h2>Shop staff</h2>
+      <p>Owners have full access. Staff and front desk can manage bookings and the inbox.</p>
+    </div>
+    <span class="staff-table-count">${activeCount} active · ${members.length} total</span>
+  `;
+  tableCard.append(head);
+
+  if (!members.length) {
+    const empty = el('div', '', 'staff-empty');
+    empty.innerHTML = `
+      <div class="staff-empty-title">No staff yet</div>
+      <p>Add your first staff member to give them their own login and keep the owner account private.</p>
+    `;
+    if (isOwner) {
+      const emptyButton = el('button', 'Add staff', 'page-hero-btn-primary');
+      emptyButton.type = 'button';
+      emptyButton.onclick = openAddStaffDialog;
+      empty.append(emptyButton);
+    }
+    tableCard.append(empty);
+  } else {
+    const wrap = el('div', '', 'staff-table-wrap');
+    wrap.innerHTML = `
+      <table class="staff-table">
+        <thead>
+          <tr>
+            <th>Team member</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Last sign-in</th>
+            <th class="staff-actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${members.map(member => {
+            const initial = (member.name || '?').trim().charAt(0).toUpperCase();
+            const canManage = isOwner && member.role !== 'owner';
+            const status = member.status || 'active';
+            const statusLabel = statusLabels[status] || status;
+            const lastSeen = member.lastLoginAt
+              ? new Date(member.lastLoginAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+              : 'Never';
+            const isSelf = currentUser && currentUser.id === member.id;
+            return `
+              <tr data-staff-row="${escapeHtml(member.id)}">
+                <td>
+                  <div class="staff-person">
+                    <div class="staff-avatar">${escapeHtml(initial)}</div>
+                    <div class="staff-person-copy">
+                      <div class="staff-name">${escapeHtml(member.name)}${isSelf ? ' <span class="staff-you">(you)</span>' : ''}</div>
+                      <div class="staff-email">${escapeHtml(member.email)}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  ${canManage ? `
+                    <select class="staff-role-select" data-staff-role="${escapeHtml(member.id)}" aria-label="Role for ${escapeHtml(member.name)}">
+                      <option value="staff" ${member.role === 'staff' ? 'selected' : ''}>Staff</option>
+                      <option value="front_desk" ${member.role === 'front_desk' ? 'selected' : ''}>Front desk</option>
+                    </select>
+                  ` : `<span class="staff-role-label">${escapeHtml(roleLabels[member.role] || member.role)}</span>`}
+                </td>
+                <td><span class="staff-status ${escapeHtml(status)}"><span class="staff-status-dot"></span>${escapeHtml(statusLabel)}</span></td>
+                <td><span class="staff-last-seen">${escapeHtml(lastSeen)}</span></td>
+                <td>
+                  <div class="staff-actions">
+                    ${canManage && status === 'active' ? `<button type="button" class="staff-action-btn" data-suspend-staff="${escapeHtml(member.id)}" data-staff-name="${escapeHtml(member.name)}">Suspend</button>` : ''}
+                    ${canManage && status === 'suspended' ? `<button type="button" class="staff-action-btn" data-reactivate-staff="${escapeHtml(member.id)}" data-staff-name="${escapeHtml(member.name)}">Reactivate</button>` : ''}
+                    ${canManage ? `<button type="button" class="staff-action-btn danger" data-remove-staff="${escapeHtml(member.id)}" data-staff-name="${escapeHtml(member.name)}">${status === 'invited' ? 'Revoke invite' : 'Revoke access'}</button>` : '<span class="staff-actions-none">—</span>'}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+    tableCard.append(wrap);
+
+    members.forEach(member => {
+      const row = tableCard.querySelector(`[data-staff-row="${member.id}"]`);
+      if (!row) return;
+
+      const roleSelect = row.querySelector('[data-staff-role]');
+      if (roleSelect) {
+        roleSelect.onchange = async () => {
+          roleSelect.disabled = true;
+          try {
+            await window.VelaLive.updateStaff(member.id, { role: roleSelect.value });
+            notify(`${member.name}'s role updated.`);
+            await refreshTeam();
+          } catch (error) {
+            notify(liveError(error));
+            roleSelect.value = member.role;
+            roleSelect.disabled = false;
+          }
+        };
+      }
+
+      const suspendButton = row.querySelector('[data-suspend-staff]');
+      if (suspendButton) {
+        suspendButton.onclick = async () => {
+          const confirmed = await appConfirm(`${member.name} will be signed out of every device and cannot sign in again until you reactivate them.`, {
+            title: `Suspend ${member.name}?`,
+            confirmLabel: 'Suspend access',
+            destructive: true
+          });
+          if (!confirmed) return;
+          suspendButton.disabled = true;
+          try {
+            await window.VelaLive.updateStaff(member.id, { status: 'suspended' });
+            notify(`${member.name} was suspended.`);
+            await refreshTeam();
+          } catch (error) {
+            notify(liveError(error));
+            suspendButton.disabled = false;
+          }
+        };
+      }
+
+      const reactivateButton = row.querySelector('[data-reactivate-staff]');
+      if (reactivateButton) {
+        reactivateButton.onclick = async () => {
+          reactivateButton.disabled = true;
+          try {
+            await window.VelaLive.updateStaff(member.id, { status: 'active' });
+            notify(`${member.name} can sign in again.`);
+            await refreshTeam();
+          } catch (error) {
+            notify(liveError(error));
+            reactivateButton.disabled = false;
+          }
+        };
+      }
+
+      const removeButton = row.querySelector('[data-remove-staff]');
+      if (removeButton) {
+        removeButton.onclick = async () => {
+          const invited = member.status === 'invited';
+          const confirmed = await appConfirm(invited
+            ? `${member.name}'s invitation will be cancelled and the code will stop working.`
+            : `${member.name} will be signed out immediately and lose access to this workspace. Their bookings and history stay intact.`, {
+            title: invited ? `Revoke ${member.name}'s invite?` : `Revoke ${member.name}'s access?`,
+            confirmLabel: invited ? 'Revoke invite' : 'Revoke access',
+            destructive: true
+          });
+          if (!confirmed) return;
+          removeButton.disabled = true;
+          try {
+            await window.VelaLive.removeStaff(member.id);
+            notify(invited ? `${member.name}'s invitation was revoked.` : `${member.name} no longer has access.`);
+            await refreshTeam();
+          } catch (error) {
+            notify(liveError(error));
+            removeButton.disabled = false;
+          }
+        };
+      }
+    });
+  }
+
+  container.append(tableCard);
   return container;
 }
 

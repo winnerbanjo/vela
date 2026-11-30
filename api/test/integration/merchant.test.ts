@@ -380,6 +380,81 @@ describe.skipIf(!hasDatabase)('merchant, catalogue, and staff', () => {
     expect(afterRemoval.statusCode).toBe(401);
   });
 
+  it('suspends and reactivates a staff member and revokes their sessions', async () => {
+    const owner = await createAccount(app);
+    const staffEmail = `staff-${randomUUID().slice(0, 8)}@example.com`;
+
+    const invite = await app.inject({
+      method: 'POST',
+      url: '/api/staff',
+      headers: auth(owner.cookie),
+      payload: { name: 'Dele Chair', email: staffEmail, role: 'staff' },
+    });
+    const staffId = invite.json().user.id as string;
+    const accepted = await app.inject({
+      method: 'POST',
+      url: '/api/auth/accept-invite',
+      payload: {
+        email: staffEmail,
+        code: invite.json().devCode,
+        password: 'a fresh staff passphrase',
+      },
+    });
+    const staffCookie = cookieFrom(accepted.headers);
+
+    const suspended = await app.inject({
+      method: 'PATCH',
+      url: `/api/staff/${staffId}`,
+      headers: auth(owner.cookie),
+      payload: { status: 'suspended' },
+    });
+    expect(suspended.statusCode).toBe(200);
+    expect(suspended.json().user.status).toBe('suspended');
+
+    const afterSuspend = await app.inject({
+      method: 'GET',
+      url: '/api/auth/me',
+      headers: { cookie: staffCookie },
+    });
+    expect(afterSuspend.statusCode).toBe(401);
+
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/api/staff',
+      headers: auth(owner.cookie),
+    });
+    expect(listed.json().staff.find((member: { id: string }) => member.id === staffId).status).toBe(
+      'suspended',
+    );
+
+    const reactivated = await app.inject({
+      method: 'PATCH',
+      url: `/api/staff/${staffId}`,
+      headers: auth(owner.cookie),
+      payload: { status: 'active' },
+    });
+    expect(reactivated.statusCode).toBe(200);
+    expect(reactivated.json().user.status).toBe('active');
+  });
+
+  it('refuses to suspend a staff member who has not accepted the invite', async () => {
+    const owner = await createAccount(app);
+    const invite = await app.inject({
+      method: 'POST',
+      url: '/api/staff',
+      headers: auth(owner.cookie),
+      payload: { name: 'Ada Invited', email: `invited-${randomUUID().slice(0, 8)}@example.com` },
+    });
+
+    const suspended = await app.inject({
+      method: 'PATCH',
+      url: `/api/staff/${invite.json().user.id}`,
+      headers: auth(owner.cookie),
+      payload: { status: 'suspended' },
+    });
+    expect(suspended.statusCode).toBe(400);
+  });
+
   it('removes an invited member who has not set a password yet', async () => {
     const owner = await createAccount(app);
     const staffEmail = `invited-${randomUUID().slice(0, 8)}@example.com`;
