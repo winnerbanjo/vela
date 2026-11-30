@@ -3520,6 +3520,257 @@ function renderMoney() {
   return container;
 }
 
+
+// -------------------------------------------------------------
+// RENDER BUSINESS INFORMATION
+// -------------------------------------------------------------
+function renderBusinessInfo() {
+  const container = el('div');
+
+  const heroBar = el('div', '', 'page-hero-header');
+  heroBar.innerHTML = `
+    <div class="page-hero-main">
+      <div class="page-hero-title-group">
+        <div class="page-hero-title-row">
+          <h1 class="page-hero-title">Business information</h1>
+        </div>
+        <div class="page-hero-subtitle">
+          The name, trade, location, and AI reply mode Vela uses for this business
+        </div>
+      </div>
+    </div>
+  `;
+  container.append(heroBar);
+
+  const form = el('form', '', 'workspace-form');
+  form.innerHTML = `
+    <label>Business Name
+      <input type="text" name="name" value="${escapeHtml(workspace.name)}" required>
+    </label>
+    <label>Business Trade
+      <select name="trade">
+        <option value="barber" ${workspace.trade === 'barber' ? 'selected' : ''}>Barber & Grooming Studio</option>
+        <option value="photographer" ${workspace.trade === 'photographer' ? 'selected' : ''}>Photography & Production Studio</option>
+      </select>
+    </label>
+    <label>Studio Location
+      <input type="text" name="location" value="${escapeHtml(workspace.location)}" required>
+    </label>
+    <label>Default AI Response Mode
+      <select name="inboxMode">
+        <option value="draft" ${workspace.inboxMode === 'draft' ? 'selected' : ''}>Draft for me (I approve every message)</option>
+        <option value="routine" ${workspace.inboxMode === 'routine' ? 'selected' : ''}>Reply to routine enquiries automatically</option>
+        <option value="manual" ${workspace.inboxMode === 'manual' ? 'selected' : ''}>I'll handle this (manual only)</option>
+      </select>
+    </label>
+    <button type="submit" class="btn-approve">Save settings</button>
+  `;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const newTrade = fd.get('trade');
+    const inboxMode = fd.get('inboxMode');
+    const tradeChanged = newTrade !== workspace.trade;
+    const button = form.querySelector('button[type="submit"]');
+    if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+    try {
+      if (!window.VelaLive || !window.VelaLive.patchMerchant) throw new Error('Live profile is unavailable.');
+      const result = await window.VelaLive.patchMerchant({
+        name: fd.get('name').trim(),
+        trade: newTrade,
+        location: fd.get('location').trim(),
+        inboxMode: inboxMode === 'routine' ? 'auto' : 'draft'
+      });
+      save({
+        name: fd.get('name').trim(),
+        trade: newTrade,
+        location: fd.get('location').trim(),
+        inboxMode,
+        hasUnpublishedChanges: Boolean(result.merchant && result.merchant.hasUnpublishedChanges)
+      });
+      if (tradeChanged) {
+        workspace.salesProfile = newTrade === 'photographer' ? { ...defaultSalesProfilePhotographer } : { ...defaultSalesProfileBarber };
+        save({ salesProfile: workspace.salesProfile });
+      }
+      notify('Business information saved.');
+      renderPage();
+    } catch (error) {
+      notify(liveError(error));
+      if (button) { button.disabled = false; button.textContent = 'Save settings'; }
+    }
+  };
+  container.append(form);
+
+  return container;
+}
+
+// -------------------------------------------------------------
+// RENDER STAFF & ACCESS
+// -------------------------------------------------------------
+function renderStaff() {
+  const container = el('div');
+
+  const heroBar = el('div', '', 'page-hero-header');
+  heroBar.innerHTML = `
+    <div class="page-hero-main">
+      <div class="page-hero-title-group">
+        <div class="page-hero-title-row">
+          <h1 class="page-hero-title">Staff</h1>
+        </div>
+        <div class="page-hero-subtitle">
+          People who can sign in to this workspace and what they can do
+        </div>
+      </div>
+    </div>
+  `;
+  container.append(heroBar);
+
+  const team = el('div');
+  const members = workspace.staffList || [];
+  const currentUser = workspace.currentUser || null;
+  const isOwner = Boolean(currentUser && currentUser.role === 'owner');
+  const roleLabels = { owner: 'Owner', staff: 'Staff', front_desk: 'Front desk' };
+  const statusLabels = { active: 'Active', invited: 'Invited', suspended: 'Suspended' };
+
+  const teamHeader = el('div');
+  teamHeader.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+      <div>
+        <h2 style="font-size:16px; font-weight:700; margin:0 0 2px;">Staff &amp; Access</h2>
+        <p style="font-size:12.5px; color:#666; margin:0;">People who can sign in to this workspace and what they can do.</p>
+      </div>
+      <span style="font-size:11.5px; color:#777;">Signed in as ${escapeHtml(currentUser ? currentUser.name : 'team member')} · ${escapeHtml(roleLabels[currentUser && currentUser.role] || 'Staff')}</span>
+    </div>
+  `;
+  team.append(teamHeader);
+
+  const refreshTeam = async () => {
+    const result = await window.VelaLive.listStaff();
+    const staffList = (result.staff || []).map(member => ({
+      id: member.id,
+      name: member.name,
+      email: member.email,
+      phone: member.phone || '',
+      role: member.role,
+      status: member.status,
+      lastLoginAt: member.lastLoginAt
+    }));
+    save({ staffList });
+    renderPage();
+  };
+
+  members.forEach(member => {
+    const card = el('div', '', 'channel-connection-card');
+    const initial = (member.name || '?').trim().charAt(0).toUpperCase();
+    const canManage = isOwner && member.role !== 'owner';
+    const status = statusLabels[member.status] || member.status || 'Active';
+    const lastSeen = member.lastLoginAt
+      ? new Date(member.lastLoginAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+      : 'Never signed in';
+    card.innerHTML = `
+      <div style="display:flex; align-items:center; gap:14px;">
+        <div style="width:40px; height:40px; border-radius:50%; background:#eef2e6; color:#3f4a2c; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px;">${escapeHtml(initial)}</div>
+        <div class="channel-details">
+          <div style="font-weight:700; font-size:14px;">${escapeHtml(member.name)}${currentUser && currentUser.id === member.id ? ' <span style="font-weight:500; color:#777;">(you)</span>' : ''}</div>
+          <div style="font-size:12.5px; color:#555;">${escapeHtml(member.email)}</div>
+          <div style="font-size:11px; color:#777; margin-top:2px;">
+            ${escapeHtml(status)} · Last sign-in: ${escapeHtml(lastSeen)}
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        ${canManage ? `
+          <select data-staff-role="${escapeHtml(member.id)}" style="font-size:12px; padding:6px 10px; border:1px solid #deded9; border-radius:8px; background:#fff;">
+            <option value="staff" ${member.role === 'staff' ? 'selected' : ''}>Staff</option>
+            <option value="front_desk" ${member.role === 'front_desk' ? 'selected' : ''}>Front desk</option>
+          </select>
+          <button type="button" class="btn-secondary" style="font-size:12px; padding:6px 12px;" data-remove-staff="${escapeHtml(member.id)}" data-staff-name="${escapeHtml(member.name)}">Remove</button>
+        ` : `<span style="font-size:12px; font-weight:600; color:#555;">${escapeHtml(roleLabels[member.role] || member.role)}</span>`}
+      </div>
+    `;
+    team.append(card);
+
+    if (canManage) {
+      const roleSelect = card.querySelector('[data-staff-role]');
+      roleSelect.onchange = async () => {
+        roleSelect.disabled = true;
+        try {
+          await window.VelaLive.updateStaff(member.id, { role: roleSelect.value });
+          notify(`${member.name}'s role updated.`);
+          await refreshTeam();
+        } catch (error) {
+          notify(liveError(error));
+          roleSelect.value = member.role;
+          roleSelect.disabled = false;
+        }
+      };
+      const removeButton = card.querySelector('[data-remove-staff]');
+      removeButton.onclick = async () => {
+        if (!window.confirm(`Remove ${member.name} from this workspace? They will be signed out immediately.`)) return;
+        removeButton.disabled = true;
+        try {
+          await window.VelaLive.removeStaff(member.id);
+          notify(`${member.name} was removed from your staff.`);
+          await refreshTeam();
+        } catch (error) {
+          notify(liveError(error));
+          removeButton.disabled = false;
+        }
+      };
+    }
+  });
+
+  if (isOwner) {
+    const inviteForm = el('form', '', 'workspace-form');
+    inviteForm.style.marginTop = '16px';
+    inviteForm.innerHTML = `
+      <h3 style="font-size:14px; font-weight:700; margin:0;">Invite a staff member</h3>
+      <p style="font-size:12.5px; color:#666; margin:-8px 0 0;">Vela creates the account and gives you a six-digit code to share with them.</p>
+      <label>Full name
+        <input type="text" name="name" required minlength="2" maxlength="120" autocomplete="name">
+      </label>
+      <label>Email
+        <input type="email" name="email" required maxlength="320" autocomplete="email">
+      </label>
+      <label>Phone (optional)
+        <input type="tel" name="phone" maxlength="32" autocomplete="tel">
+      </label>
+      <label>Role
+        <select name="role">
+          <option value="staff">Staff — bookings and inbox</option>
+          <option value="front_desk">Front desk — bookings and inbox</option>
+        </select>
+      </label>
+      <button type="submit" class="btn-approve">Send invitation</button>
+    `;
+    inviteForm.onsubmit = async e => {
+      e.preventDefault();
+      const fd = new FormData(inviteForm);
+      const button = inviteForm.querySelector('button[type="submit"]');
+      if (button) { button.disabled = true; button.textContent = 'Inviting…'; }
+      try {
+        const result = await window.VelaLive.inviteStaff({
+          name: String(fd.get('name') || '').trim(),
+          email: String(fd.get('email') || '').trim(),
+          role: fd.get('role') || 'staff',
+          phone: String(fd.get('phone') || '').trim() || undefined
+        });
+        const code = result && result.devCode ? ` Invitation code: ${result.devCode}` : '';
+        notify(`${(result && result.message) || 'Invitation created.'}${code}`);
+        await refreshTeam();
+      } catch (error) {
+        notify(liveError(error));
+        if (button) { button.disabled = false; button.textContent = 'Send invitation'; }
+      }
+    };
+    team.append(inviteForm);
+  }
+
+  container.append(team);
+
+  return container;
+}
+
 // -------------------------------------------------------------
 // RENDER SETTINGS (CHANNELS & PROFILE)
 // -------------------------------------------------------------
@@ -3534,7 +3785,7 @@ function renderSettings() {
           <h1 class="page-hero-title">Settings</h1>
         </div>
         <div class="page-hero-subtitle">
-          Business profile, connected channels, and booking policies
+          Connected channels, sales intelligence, and booking policies
         </div>
       </div>
     </div>
@@ -3633,67 +3884,6 @@ function renderSettings() {
   `;
   container.append(spCard);
 
-  // General Settings Form
-  const form = el('form', '', 'workspace-form');
-  form.style.marginTop = '24px';
-  form.innerHTML = `
-    <h2 style="font-size:16px; font-weight:700; margin:0 0 4px;">General Business Profile</h2>
-    <label>Business Name
-      <input type="text" name="name" value="${workspace.name}" required>
-    </label>
-    <label>Business Trade
-      <select name="trade">
-        <option value="barber" ${workspace.trade === 'barber' ? 'selected' : ''}>Barber & Grooming Studio</option>
-        <option value="photographer" ${workspace.trade === 'photographer' ? 'selected' : ''}>Photography & Production Studio</option>
-      </select>
-    </label>
-    <label>Studio Location
-      <input type="text" name="location" value="${workspace.location}" required>
-    </label>
-    <label>Default AI Response Mode
-      <select name="inboxMode">
-        <option value="draft" ${workspace.inboxMode === 'draft' ? 'selected' : ''}>Draft for me (I approve every message)</option>
-        <option value="routine" ${workspace.inboxMode === 'routine' ? 'selected' : ''}>Reply to routine enquiries automatically</option>
-        <option value="manual" ${workspace.inboxMode === 'manual' ? 'selected' : ''}>I'll handle this (manual only)</option>
-      </select>
-    </label>
-    <button type="submit" class="btn-approve">Save settings</button>
-  `;
-  form.onsubmit = async e => {
-    e.preventDefault();
-    const fd = new FormData(form);
-    const newTrade = fd.get('trade');
-    const inboxMode = fd.get('inboxMode');
-    const tradeChanged = newTrade !== workspace.trade;
-    const button = form.querySelector('button[type="submit"]');
-    if (button) { button.disabled = true; button.textContent = 'Saving…'; }
-    try {
-      if (!window.VelaLive || !window.VelaLive.patchMerchant) throw new Error('Live profile is unavailable.');
-      const result = await window.VelaLive.patchMerchant({
-        name: fd.get('name').trim(),
-        trade: newTrade,
-        location: fd.get('location').trim(),
-        inboxMode: inboxMode === 'routine' ? 'auto' : 'draft'
-      });
-      save({
-        name: fd.get('name').trim(),
-        trade: newTrade,
-        location: fd.get('location').trim(),
-        inboxMode,
-        hasUnpublishedChanges: Boolean(result.merchant && result.merchant.hasUnpublishedChanges)
-      });
-      if (tradeChanged) {
-        workspace.salesProfile = newTrade === 'photographer' ? { ...defaultSalesProfilePhotographer } : { ...defaultSalesProfileBarber };
-        save({ salesProfile: workspace.salesProfile });
-      }
-      notify('Settings saved.');
-      renderPage();
-    } catch (error) {
-      notify(liveError(error));
-      if (button) { button.disabled = false; button.textContent = 'Save settings'; }
-    }
-  };
-  container.append(form);
 
   return container;
 }
@@ -3710,6 +3900,8 @@ const sections = {
   website: 'Website',
   gallery: 'Gallery',
   settings: 'Settings',
+  business: 'Business information',
+  staff: 'Staff',
   apps: 'Connected apps'
 };
 
@@ -3747,6 +3939,8 @@ function renderPage() {
   else if (view === 'clients') page.append(renderClients());
   else if (view === 'money') page.append(renderMoney());
   else if (view === 'settings') page.append(renderSettings());
+  else if (view === 'business') page.append(renderBusinessInfo());
+  else if (view === 'staff') page.append(renderStaff());
   else if (view === 'apps') page.append(renderConnectedApps(params));
 }
 
@@ -3890,7 +4084,7 @@ function renderAgentChat(conversation) {
 // else becomes a stored agent conversation.
 window.handleUserInput = function handleUserInput(text) {
   const lower = text.toLowerCase();
-  const destination = ['settings', 'bookings', 'clients', 'website', 'gallery', 'money', 'services', 'inbox', 'apps'].find(name => lower === name || lower === 'open ' + name || lower === 'show ' + name);
+  const destination = ['settings', 'business', 'staff', 'bookings', 'clients', 'website', 'gallery', 'money', 'services', 'inbox', 'apps'].find(name => lower === name || lower === 'open ' + name || lower === 'show ' + name);
   if (destination) { location.hash = destination; return; }
   if (!lower.includes('quote') && (lower.includes('deposit') || lower.includes('invoice'))) {
     location.hash = 'money';
