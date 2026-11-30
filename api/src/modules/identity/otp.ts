@@ -9,20 +9,21 @@ import { generateOtpCode, hashOtp, verifyOtp } from './tokens.js';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 
-const TTL_MINUTES: Record<OtpPurpose, number> = {
-  verify_email: 10,
-  login: 10,
-  reset_password: 10,
-  staff_invite: 72 * 60,
-};
+interface OtpPolicy {
+  readonly ttlMinutes: number;
+  readonly maxRequests: number;
+  readonly windowMs: number;
+}
 
-const MAX_PER_HOUR: Record<OtpPurpose, number> = {
-  verify_email: 3,
-  login: 3,
-  reset_password: 3,
-  staff_invite: 10,
+// Signup follows the reference wizard: a 6-digit code valid for 10 minutes,
+// issued at most 5 times per 10 minutes for the same email.
+const POLICY: Record<OtpPurpose, OtpPolicy> = {
+  verify_email: { ttlMinutes: 10, maxRequests: 5, windowMs: 10 * MINUTE_MS },
+  login: { ttlMinutes: 10, maxRequests: 3, windowMs: 60 * MINUTE_MS },
+  reset_password: { ttlMinutes: 10, maxRequests: 3, windowMs: 60 * MINUTE_MS },
+  staff_invite: { ttlMinutes: 72 * 60, maxRequests: 10, windowMs: 60 * MINUTE_MS },
 };
 
 export interface IssueOtpInput {
@@ -42,25 +43,27 @@ export interface IssuedOtp {
 export async function issueOtp(db: Db, pepper: string, input: IssueOtpInput): Promise<IssuedOtp> {
   const email = input.email.trim().toLowerCase();
 
+  const policy = POLICY[input.purpose];
+  const now = new Date();
+
   const recent = await db.otpCode.count({
     where: {
       email,
       purpose: input.purpose,
-      createdAt: { gt: new Date(Date.now() - HOUR_MS) },
+      createdAt: { gt: new Date(now.getTime() - policy.windowMs) },
     },
   });
-  if (recent >= MAX_PER_HOUR[input.purpose]) {
+  if (recent >= policy.maxRequests) {
     throw new RateLimitedError('Too many codes requested; try again later');
   }
 
-  const now = new Date();
   await db.otpCode.updateMany({
     where: { email, purpose: input.purpose, consumedAt: null },
     data: { consumedAt: now },
   });
 
   const code = generateOtpCode();
-  const expiresAt = new Date(now.getTime() + TTL_MINUTES[input.purpose] * 60 * 1000);
+  const expiresAt = new Date(now.getTime() + policy.ttlMinutes * MINUTE_MS);
 
   const otp = await db.otpCode.create({
     data: {

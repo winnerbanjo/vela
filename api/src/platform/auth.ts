@@ -16,8 +16,11 @@ import { hashToken } from '../modules/identity/tokens.js';
  * of a rotated token revokes the whole family (see identity/session.ts).
  */
 
-export const ACCESS_TOKEN_TTL = '15m';
-export const SESSION_TTL_DAYS = 30;
+// Access tokens are short-lived; the rotating opaque session cookie is the
+// 10-day refresh credential. Staff roles are read from the database on every
+// request, so no separate long-lived roles token is issued.
+export const ACCESS_TOKEN_TTL = '3h';
+export const SESSION_TTL_DAYS = 10;
 export const SESSION_COOKIE = {
   production: '__Host-vela_session',
   development: 'vela_session',

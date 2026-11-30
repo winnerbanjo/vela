@@ -390,6 +390,43 @@ function scrollToSection(id) {
   }
 }
 
+function showArticleLinkDialog(url) {
+  let root = document.getElementById('kbLinkDialog');
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'kbLinkDialog';
+    root.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(22,24,23,.46);z-index:400';
+    root.addEventListener('click', function (event) {
+      if (event.target === root) root.remove();
+    });
+    document.body.appendChild(root);
+  }
+  root.replaceChildren();
+  const card = document.createElement('div');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.style.cssText = 'width:100%;max-width:440px;background:#fff;border-radius:16px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.25)';
+  const title = document.createElement('h3');
+  title.textContent = 'Copy this article link';
+  title.style.cssText = 'font-size:16px;font-weight:700;margin:0 0 8px';
+  const body = document.createElement('p');
+  body.textContent = 'Your browser blocked the clipboard. Select and copy the link below.';
+  body.style.cssText = 'font-size:13px;color:#555;margin:0 0 12px;line-height:1.5';
+  const field = document.createElement('input');
+  field.value = url;
+  field.readOnly = true;
+  field.style.cssText = 'width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:10px 12px;border:1px solid #c5c7bf;border-radius:10px;margin-bottom:14px';
+  const action = document.createElement('button');
+  action.type = 'button';
+  action.textContent = 'Done';
+  action.style.cssText = 'float:right;font:inherit;font-size:13px;font-weight:600;padding:9px 18px;border:none;border-radius:999px;background:#161817;color:#F7F6F0;cursor:pointer';
+  action.addEventListener('click', function () { root.remove(); });
+  card.append(title, body, field, action);
+  root.appendChild(card);
+  field.focus();
+  field.select();
+}
+
 function copyArticleLink(url, btn) {
   navigator.clipboard.writeText(url).then(() => {
     const origHtml = btn.innerHTML;
@@ -398,7 +435,7 @@ function copyArticleLink(url, btn) {
       btn.innerHTML = origHtml;
     }, 2000);
   }).catch(() => {
-    alert(`Article URL: ${url}`);
+    showArticleLinkDialog(url);
   });
 }
 

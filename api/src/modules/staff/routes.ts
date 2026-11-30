@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AppConfig } from '../../platform/config.js';
 import { createAuthGuards } from '../../platform/auth.js';
 import { writeAudit } from '../../platform/audit.js';
+import { createNotification } from '../notifications/create.js';
 import {
   ConflictError,
   ForbiddenError,
@@ -18,6 +19,7 @@ import { revokeAllSessions } from '../identity/session.js';
 const idSchema = z.string().uuid();
 const email = z.string().trim().toLowerCase().email().max(320);
 const staffRole = z.enum(['staff', 'front_desk']);
+const staffStatus = z.enum(['active', 'suspended']);
 
 const inviteSchema = z
   .object({
@@ -33,6 +35,7 @@ const patchSchema = z
     name: z.string().trim().min(2).max(120).optional(),
     role: staffRole.optional(),
     phone: z.string().trim().max(32).nullable().optional(),
+    status: staffStatus.optional(),
   })
   .strict();
 
@@ -121,6 +124,14 @@ export const staffRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (app
           requestId: request.id,
         });
 
+        await createNotification(tx, {
+          merchantId,
+          type: 'staff',
+          title: `${body.name} was invited to the workspace`,
+          body: `They will sign in with ${body.email} as ${body.role === 'front_desk' ? 'Front desk' : 'Staff'}.`,
+          href: '/dashboard#staff',
+        });
+
         return { user, otp };
       });
     } catch (error) {
@@ -161,6 +172,11 @@ export const staffRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (app
     if (target.role === 'owner') {
       throw new ForbiddenError('The owner account cannot be changed here');
     }
+    if (body.status !== undefined && body.status !== target.status && target.status === 'invited') {
+      throw new ValidationError(
+        'An invited staff member must accept the invitation before access can change',
+      );
+    }
 
     const updated = await app.db.user.update({
       where: { id },
@@ -168,11 +184,15 @@ export const staffRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (app
         ...(body.name === undefined ? {} : { name: body.name }),
         ...(body.role === undefined ? {} : { role: body.role }),
         ...(body.phone === undefined ? {} : { phone: body.phone }),
+        ...(body.status === undefined ? {} : { status: body.status }),
       },
     });
 
     if (body.role && body.role !== target.role) {
       await revokeAllSessions(app.db, id, 'role_changed');
+    }
+    if (body.status === 'suspended' && target.status !== 'suspended') {
+      await revokeAllSessions(app.db, id, 'account_suspended');
     }
 
     await writeAudit(app.db, {
@@ -182,8 +202,8 @@ export const staffRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (app
       action: 'staff.updated',
       entityType: 'user',
       entityId: id,
-      before: { name: target.name, role: target.role },
-      after: { name: updated.name, role: updated.role },
+      before: { name: target.name, role: target.role, status: target.status },
+      after: { name: updated.name, role: updated.role, status: updated.status },
       ip: request.ip,
       userAgent: request.headers['user-agent'] ?? null,
       requestId: request.id,
@@ -217,9 +237,14 @@ export const staffRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (app
     }
 
     await app.db.$transaction(async (tx) => {
+      // The database requires a password before an account can be suspended.
+      // Invited members never set one, so leave them as invited while soft-deleted.
       await tx.user.update({
         where: { id },
-        data: { deletedAt: new Date(), status: 'suspended' },
+        data: {
+          deletedAt: new Date(),
+          ...(target.passwordHash ? { status: 'suspended' as const } : {}),
+        },
       });
       await revokeAllSessions(tx, id, 'removed_from_team');
       await writeAudit(tx, {
@@ -233,6 +258,14 @@ export const staffRoutes: FastifyPluginAsync<{ config: AppConfig }> = async (app
         ip: request.ip,
         userAgent: request.headers['user-agent'] ?? null,
         requestId: request.id,
+      });
+
+      await createNotification(tx, {
+        merchantId,
+        type: 'staff',
+        title: `${target.name} was removed from the workspace`,
+        body: 'Their sessions were revoked. Billing and history stay intact.',
+        href: '/dashboard#staff',
       });
     });
 

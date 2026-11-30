@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Booking, PrismaClient } from '@prisma/client';
 import { writeAudit } from '../../platform/audit.js';
+import { createNotification } from '../notifications/create.js';
 import { ConflictError, InternalError, NotFoundError } from '../../platform/errors.js';
 
 /**
@@ -124,6 +125,14 @@ export async function confirmHold(
       ip: meta.ip ?? null,
       userAgent: meta.userAgent ?? null,
       requestId: meta.requestId ?? null,
+    });
+
+    await createNotification(tx, {
+      merchantId: hold.merchantId,
+      type: 'booking',
+      title: `New booking · ${input.clientName}`,
+      body: `${service.name} · ${created.startsAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+      href: '/dashboard#bookings',
     });
 
     return created;

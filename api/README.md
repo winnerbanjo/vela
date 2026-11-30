@@ -86,26 +86,52 @@ test/
 
 Mounted under `/api`:
 
-| Area      | Routes                                                                                                                                                                                                |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth      | `POST /auth/register`, `/auth/verify-otp`, `/auth/resend-otp`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/accept-invite`, `GET /auth/me` |
-| Merchant  | `GET/PATCH /merchant`, `POST /merchant/publish`, `POST/DELETE /merchant/domain`, `POST /merchant/domain/verify` (501)                                                                                 |
-| Services  | `GET/POST /services`, `PATCH/DELETE /services/:id`, `POST /services/:id/archive`, `/restore`                                                                                                          |
-| Portfolio | `GET/POST /portfolio`, `PATCH/DELETE /portfolio/:id`                                                                                                                                                  |
-| Staff     | `GET/POST /staff`, `PATCH/DELETE /staff/:id`                                                                                                                                                          |
+| Area      | Routes                                                                                                                                                                                                                                                                  |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth      | `POST /auth/register/basic`, `/auth/register/verify-otp`, `/auth/register/store`, `/auth/register/finalize`, `/auth/resend-otp`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/accept-invite`, `GET /auth/me` |
+| Merchant  | `GET/PATCH /merchant`, `POST /merchant/publish`, `POST/DELETE /merchant/domain`, `POST /merchant/domain/verify` (501)                                                                                                                                                   |
+| Services  | `GET/POST /services`, `PATCH/DELETE /services/:id`, `POST /services/:id/archive`, `/restore`                                                                                                                                                                            |
+| Portfolio | `GET/POST /portfolio`, `PATCH/DELETE /portfolio/:id`                                                                                                                                                                                                                    |
+| Staff     | `GET/POST /staff`, `PATCH/DELETE /staff/:id`                                                                                                                                                                                                                            |
 
 Behaviour worth knowing:
 
 - Passwords are argon2id (64 MiB, t=3); OTPs are peppered HMAC digests, single-use,
-  10 min TTL, 5 attempts, 3 per email per hour.
+  10 min TTL, 5 attempts, 5 per email per 10 minutes for signup.
+- Signup is a four-step wizard that writes only to `signup_attempts` until
+  finalize. No user, merchant, or session exists after steps 1-3.
 - The session cookie is opaque and hashed at rest, rotated on every refresh; a
-  replayed rotated token revokes the whole family. Bearer JWTs (15 min) are for
-  tooling and tests.
+  replayed rotated token revokes the whole family. Bearer JWTs (3 h) are for
+  tooling and tests; the opaque session is the 10-day refresh credential.
 - Login locks for 15 minutes after 5 failures per email per IP; unknown emails
-  still pay the argon2 cost so timing does not reveal accounts.
+  still pay the argon2 cost so timing does not reveal accounts. An unfinished
+  signup returns `SIGNUP_INCOMPLETE` with its next step, but only when the
+  presented password matches the temp signup.
 - Every write carries the session's merchant id. A foreign id returns `404`.
 - Merchants, service, role and domain mutations write `audit_logs`.
 - Money is integer kobo in requests and responses (`priceKobo`, `depositKobo`).
+
+## Signup wizard and store provisioning
+
+The four steps mirror the reference auth architecture on one database:
+
+| Step | Route                                | Effect                                                                                                                                                                                                    |
+| ---- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | `POST /api/auth/register/basic`      | Validates email and an E.164 phone against the selected country, upserts `signup_attempts`, sends a 6-digit code (10 min, 5 per 10 min). The temp row lives 7 days.                                       |
+| 2    | `POST /api/auth/register/verify-otp` | Marks the temp row verified. No session is issued.                                                                                                                                                        |
+| 3    | `POST /api/auth/register/store`      | Claims the store name/slug in `slug_reservations` (reserved words blocked, races settled by the slug primary key), plus category, address, and currency.                                                  |
+| 4    | `POST /api/auth/register/finalize`   | In one transaction: creates the owner and an `active` merchant, transfers the slug claim, writes a `store.created` outbox row, deletes the temp row, and returns the 201 login tokens and session cookie. |
+
+`npm run dev:worker` (or `npm start:worker`) runs the 30-second outbox dispatcher.
+It provisions each store idempotently by seeding a default **Size Chart** intake
+template and stamping `merchants.provisioned_at`. In the reference this work is
+split across auth-service, RabbitMQ, and store-service; see
+[ONBOARDING.md](../docs/backend/ONBOARDING.md) for the exact mapping.
+
+Onboarding has no separate service or checklist: the store is approved at
+finalize, and the owner configures profile, payments, staff, and catalogue via
+the ordinary authenticated `/api/merchant`, `/api/payments`, `/api/staff`, and
+`/api/services` routes.
 
 ## Day 3 — scheduling, holds, bookings
 

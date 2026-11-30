@@ -26,6 +26,7 @@ const defaultWorkspace = {
   bio: 'Clean studio space for precision haircuts, low-taper fades, and executive portraits. We pride ourselves on punctuality, pristine hygiene, and exceptional craftsmanship.',
   phone: '+234 803 123 4567',
   email: 'hello@studioteni.ng',
+  timezone: 'Africa/Lagos',
   walkIns: 0,
   inboxMode: 'draft',
   lastPublishedAt: '24 Nov 2026, 14:10',
@@ -68,6 +69,8 @@ const defaultWorkspace = {
       photos: []
     }
   ],
+  invoicesList: [],
+  notifications: [],
   servicesList: [
     { id: 'srv-1', name: 'Signature Haircut & Beard Trim', duration: 45, buffer: 15, price: 10000, deposit: 2000, staff: 'Dele (Chair 1)', status: 'active', desc: 'Consultation, precision cut, beard sculpting, hot towel finish.' },
     { id: 'srv-2', name: 'Executive Low Taper Fade', duration: 35, buffer: 10, price: 8000, deposit: 2000, staff: 'Dele (Chair 1)', status: 'active', desc: 'Low skin taper, razor edge lineup, hair conditioning oil.' },
@@ -200,6 +203,8 @@ try {
   const loaded = JSON.parse(localStorage.getItem(storageKey) || '{}');
   workspace = { ...defaultWorkspace, ...loaded };
   if (loaded.servicesList) workspace.servicesList = loaded.servicesList;
+  if (loaded.invoicesList) workspace.invoicesList = loaded.invoicesList;
+  if (loaded.staffList) workspace.staffList = loaded.staffList;
   if (loaded.photos) workspace.photos = loaded.photos;
   if (loaded.clientGalleries) workspace.clientGalleries = loaded.clientGalleries;
   else workspace.clientGalleries = JSON.parse(JSON.stringify(defaultWorkspace.clientGalleries));
@@ -223,6 +228,11 @@ function save(changes) {
   return true;
 }
 
+function liveError(error) {
+  if (window.VelaAuth) return window.VelaAuth.message(error);
+  return (error && error.message) || 'Something went wrong. Please try again.';
+}
+
 function notify(message) {
   let status = byId('workspaceNotice');
   if (!status) {
@@ -234,6 +244,222 @@ function notify(message) {
   status.textContent = message;
   clearTimeout(notify.timer);
   notify.timer = setTimeout(() => { if (status) status.remove(); }, 3500);
+}
+
+// -------------------------------------------------------------
+// APP DIALOGS (accessible replacement for alert / confirm / prompt)
+// -------------------------------------------------------------
+let activeAppDialog = null;
+
+function ensureDialogRoot() {
+  let root = byId('appDialogRoot');
+  if (!root) {
+    root = el('div', '', 'app-dialog-backdrop');
+    root.id = 'appDialogRoot';
+    root.hidden = true;
+    root.addEventListener('mousedown', event => {
+      if (event.target === root) closeAppDialog(null);
+    });
+    document.body.append(root);
+  }
+  return root;
+}
+
+function closeAppDialog(result) {
+  const dialog = activeAppDialog;
+  if (!dialog) return;
+  activeAppDialog = null;
+  document.removeEventListener('keydown', dialog.onKeyDown);
+  dialog.root.hidden = true;
+  dialog.root.replaceChildren();
+  document.body.classList.remove('dialog-open');
+  if (dialog.previousFocus && typeof dialog.previousFocus.focus === 'function') {
+    dialog.previousFocus.focus();
+  }
+  dialog.resolve(result);
+}
+
+function appDialog(options) {
+  const config = Object.assign({
+    title: '',
+    message: '',
+    fields: [],
+    confirmLabel: 'Confirm',
+    cancelLabel: 'Cancel',
+    destructive: false,
+    hideCancel: false,
+    validate: null
+  }, options || {});
+
+  if (activeAppDialog) closeAppDialog(null);
+
+  return new Promise(resolve => {
+    const root = ensureDialogRoot();
+    root.hidden = false;
+    root.replaceChildren();
+    document.body.classList.add('dialog-open');
+
+    const card = el('div', '', 'app-dialog');
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-labelledby', 'appDialogTitle');
+
+    const heading = el('h2', config.title || 'Confirm', 'app-dialog-title');
+    heading.id = 'appDialogTitle';
+    card.append(heading);
+
+    if (config.message) card.append(el('p', config.message, 'app-dialog-message'));
+
+    const form = el('form', '', 'app-dialog-form');
+    const inputs = {};
+
+    config.fields.forEach(field => {
+      const wrap = el('label', '', 'app-dialog-field');
+      wrap.append(document.createTextNode(field.label || field.name));
+
+      let input;
+      if (field.type === 'textarea') {
+        input = el('textarea');
+        input.rows = field.rows || 3;
+      } else if (field.type === 'select') {
+        input = el('select');
+        (field.options || []).forEach(option => {
+          const node = el('option', option.label, null);
+          node.value = option.value;
+          input.append(node);
+        });
+      } else {
+        input = el('input');
+        input.type = field.type || 'text';
+      }
+
+      input.name = field.name;
+      if (field.value !== undefined && field.value !== null) input.value = String(field.value);
+      if (field.placeholder) input.placeholder = field.placeholder;
+      if (field.required) input.required = true;
+      if (field.min !== undefined) input.min = field.min;
+      if (field.max !== undefined) input.max = field.max;
+      if (field.step !== undefined) input.step = field.step;
+      if (field.maxLength) input.maxLength = field.maxLength;
+      if (field.autocomplete) input.autocomplete = field.autocomplete;
+
+      wrap.append(input);
+      if (field.help) wrap.append(el('span', field.help, 'app-dialog-help'));
+      form.append(wrap);
+      inputs[field.name] = input;
+    });
+
+    const error = el('p', '', 'app-dialog-error');
+    error.hidden = true;
+    form.append(error);
+
+    const actions = el('div', '', 'app-dialog-actions');
+
+    if (!config.hideCancel) {
+      const cancel = el('button', config.cancelLabel || 'Cancel', 'app-dialog-cancel');
+      cancel.type = 'button';
+      cancel.addEventListener('click', () => closeAppDialog(null));
+      actions.append(cancel);
+    }
+
+    const confirm = el('button', config.confirmLabel || 'Confirm', 'app-dialog-confirm' + (config.destructive ? ' destructive' : ''));
+    confirm.type = 'submit';
+    actions.append(confirm);
+    form.append(actions);
+    card.append(form);
+    root.append(card);
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const values = {};
+      config.fields.forEach(field => { values[field.name] = inputs[field.name].value; });
+      if (typeof config.validate === 'function') {
+        const problem = config.validate(values);
+        if (problem) {
+          error.textContent = problem;
+          error.hidden = false;
+          return;
+        }
+      }
+      closeAppDialog(config.fields.length ? values : true);
+    });
+
+    const onKeyDown = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeAppDialog(null);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = card.querySelectorAll('button, input, select, textarea, [href]');
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    activeAppDialog = {
+      root,
+      resolve,
+      onKeyDown,
+      previousFocus: document.activeElement
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    const firstField = config.fields.length ? inputs[config.fields[0].name] : confirm;
+    requestAnimationFrame(() => {
+      if (firstField) firstField.focus();
+      if (firstField && firstField.select && firstField.tagName === 'INPUT') firstField.select();
+    });
+  });
+}
+
+function appAlert(message, options) {
+  return appDialog(Object.assign({
+    title: 'Heads up',
+    message,
+    confirmLabel: 'Got it',
+    hideCancel: true
+  }, options || {}));
+}
+
+function appConfirm(message, options) {
+  return appDialog(Object.assign({
+    title: 'Please confirm',
+    message,
+    confirmLabel: 'Confirm'
+  }, options || {})).then(result => result === true);
+}
+
+function appPrompt(message, options) {
+  const settings = options || {};
+  return appDialog({
+    title: settings.title || 'Enter a value',
+    message: settings.message || '',
+    confirmLabel: settings.confirmLabel || 'Save',
+    cancelLabel: settings.cancelLabel || 'Cancel',
+    destructive: Boolean(settings.destructive),
+    fields: [{
+      name: 'value',
+      label: settings.label || message,
+      type: settings.type || 'text',
+      value: settings.value,
+      placeholder: settings.placeholder,
+      required: settings.required !== false,
+      min: settings.min,
+      max: settings.max,
+      step: settings.step,
+      maxLength: settings.maxLength,
+      help: settings.help
+    }],
+    validate: settings.validate
+  }).then(result => (result ? result.value : null));
 }
 
 function el(tag, text, className) {
@@ -248,7 +474,7 @@ let savedInboxScrollTop = 0;
 let isReviewDropdownOpen = false;
 
 function updatePendingBadges() {
-  const pendingCount = workspace.conversations.filter(c => c.status === 'needs_approval').length;
+  const pendingCount = (workspace.conversations || []).filter(c => c.status === 'pending').length;
   
   // Sidebar nav badge
   const navBadge = document.querySelector('a[href="#inbox"] .nav-badge');
@@ -269,9 +495,178 @@ function updatePendingBadges() {
 }
 
 
+// -------------------------------------------------------------
+// WORKSPACE NOTIFICATIONS
+// -------------------------------------------------------------
+function notificationTime(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (seconds < 60) return 'Just now';
+  if (seconds < 3600) return Math.floor(seconds / 60) + 'm ago';
+  if (seconds < 86400) return Math.floor(seconds / 3600) + 'h ago';
+  if (seconds < 7 * 86400) return Math.floor(seconds / 86400) + 'd ago';
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function updateNotificationBadges() {
+  const unread = (workspace.notifications || []).filter(item => !item.read).length;
+  document.querySelectorAll('.js-notify-badge').forEach(badge => {
+    badge.textContent = unread > 9 ? '9+' : String(unread);
+    badge.hidden = unread === 0;
+  });
+  document.querySelectorAll('.js-notify-toggle').forEach(button => {
+    button.setAttribute('aria-label', unread === 0 ? 'Notifications' : `Notifications, ${unread} unread`);
+  });
+}
+
+function ensureNotificationPanel() {
+  let panel = byId('notificationPanel');
+  if (!panel) {
+    panel = el('div', '', 'notification-panel');
+    panel.id = 'notificationPanel';
+    panel.hidden = true;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Notifications');
+    document.body.append(panel);
+  }
+  return panel;
+}
+
+function updateNotificationToggleState(open) {
+  document.querySelectorAll('.js-notify-toggle').forEach(button => {
+    button.setAttribute('aria-expanded', String(open));
+  });
+}
+
+function closeNotificationPanel() {
+  const panel = byId('notificationPanel');
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  updateNotificationToggleState(false);
+}
+
+function toggleNotificationPanel(force) {
+  const panel = ensureNotificationPanel();
+  const open = typeof force === 'boolean' ? force : panel.hidden;
+  if (!open) {
+    closeNotificationPanel();
+    return;
+  }
+  renderNotificationPanel();
+  panel.hidden = false;
+  updateNotificationToggleState(true);
+}
+
+function renderNotificationPanel() {
+  const panel = ensureNotificationPanel();
+  const items = workspace.notifications || [];
+  const unread = items.filter(item => !item.read).length;
+  panel.replaceChildren();
+
+  const head = el('div', '', 'notification-panel-head');
+  head.append(el('div', 'Notifications', 'notification-panel-title'));
+  if (unread > 0) {
+    const markAll = el('button', 'Mark all read', 'notification-mark-all');
+    markAll.type = 'button';
+    markAll.addEventListener('click', markAllNotificationsRead);
+    head.append(markAll);
+  }
+  panel.append(head);
+
+  const list = el('div');
+  if (!items.length) {
+    list.append(el('div', 'You are all caught up. New bookings, payments, and staff changes will appear here.', 'notification-empty'));
+  }
+
+  items.forEach(item => {
+    const button = el('button', '', 'notification-item' + (item.read ? '' : ' unread'));
+    button.type = 'button';
+    const top = el('div', '', 'notification-item-top');
+    top.append(el('span', item.title, 'notification-item-title'));
+    top.append(el('span', item.time || notificationTime(item.createdAt), 'notification-item-time'));
+    button.append(top);
+    if (item.body) button.append(el('div', item.body, 'notification-item-body'));
+    button.addEventListener('click', () => openNotification(item));
+    list.append(button);
+  });
+  panel.append(list);
+}
+
+async function openNotification(item) {
+  closeNotificationPanel();
+  if (!item.read) {
+    item.read = true;
+    save({
+      notifications: (workspace.notifications || []).map(entry => (
+        entry.id === item.id ? { ...entry, read: true } : entry
+      ))
+    });
+    updateNotificationBadges();
+    if (window.VelaLive && window.VelaLive.markNotificationRead) {
+      try {
+        await window.VelaLive.markNotificationRead(item.id);
+      } catch (error) {
+        /* The panel already reflects the read; the next load reconciles. */
+      }
+    }
+  }
+  const target = String(item.href || '').split('#')[1];
+  if (target) location.hash = target;
+}
+
+async function markAllNotificationsRead() {
+  save({ notifications: (workspace.notifications || []).map(item => ({ ...item, read: true })) });
+  updateNotificationBadges();
+  renderNotificationPanel();
+  if (window.VelaLive && window.VelaLive.markAllNotificationsRead) {
+    try {
+      await window.VelaLive.markAllNotificationsRead();
+    } catch (error) {
+      notify(liveError(error));
+    }
+  }
+}
+
+async function refreshNotifications() {
+  if (!window.VelaLive || !window.VelaLive.listNotifications) return;
+  try {
+    const result = await window.VelaLive.listNotifications();
+    save({
+      notifications: (result.notifications || []).map(item => ({
+        ...item,
+        body: item.body || '',
+        href: item.href || '',
+        time: notificationTime(item.createdAt)
+      }))
+    });
+    updateNotificationBadges();
+    const panel = byId('notificationPanel');
+    if (panel && !panel.hidden) renderNotificationPanel();
+  } catch (error) {
+    /* Keep the last known list when the refresh fails. */
+  }
+}
+
+document.querySelectorAll('.js-notify-toggle').forEach(button => {
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    toggleNotificationPanel();
+  });
+});
+document.addEventListener('click', event => {
+  if (event.target.closest('#notificationPanel, .js-notify-toggle')) return;
+  closeNotificationPanel();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeNotificationPanel();
+});
+updateNotificationBadges();
+
 function renderQuietReviewRow(count) {
-  const pendingDecisions = workspace.conversations.filter(c => c.status === 'needs_approval');
-  const pendingCount = typeof count === 'number' ? count : pendingDecisions.length;
+  const pendingCount = typeof count === 'number'
+    ? count
+    : (workspace.conversations || []).filter(c => c.status === 'pending').length;
   const panel = byId('quietReviewRow');
   const text = byId('quietReviewCountText');
 
@@ -280,17 +675,12 @@ function renderQuietReviewRow(count) {
   if (pendingCount === 0) {
     panel.style.display = 'none';
     isReviewDropdownOpen = false;
-    closeDecisionTriage();
     return;
   }
 
   panel.style.display = 'block';
   if (text) {
-    text.textContent = `${pendingCount} decision${pendingCount === 1 ? '' : 's'} need${pendingCount === 1 ? 's' : ''} your review`;
-  }
-
-  if (isReviewDropdownOpen) {
-    populateQuietReviewDropdown(pendingDecisions);
+    text.textContent = `${pendingCount} conversation${pendingCount === 1 ? '' : 's'} need${pendingCount === 1 ? 's' : ''} a reply`;
   }
 }
 
@@ -1038,76 +1428,74 @@ function getInitials(name) {
 // -------------------------------------------------------------
 function renderInbox() {
   const container = el('div', '', 'inbox-view-container');
-  const pendingCount = workspace.conversations.filter(c => c.status === 'needs_approval').length;
+  const conversations = workspace.conversations || [];
+  const pendingCount = conversations.filter(c => c.status === 'pending').length;
+  const unreadCount = conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+  const channelCounts = { whatsapp: 0, email: 0, instagram: 0, tiktok: 0, agent: 0 };
+  for (const conv of conversations) {
+    channelCounts[conv.channel] = (channelCounts[conv.channel] || 0) + 1;
+  }
 
-  // Unified Clean Page Hero Header
   const heroBar = el('div', '', 'page-hero-header');
   heroBar.innerHTML = `
     <div class="page-hero-main">
       <div class="page-hero-title-group">
         <div class="page-hero-title-row">
           <h1 class="page-hero-title">Inbox</h1>
-          ${pendingCount > 0 ? `
-            <span class="page-hero-status-pill amber" onclick="openDecisionTriage()" style="cursor:pointer;" title="Click to triage decisions">
-              ● ${pendingCount} decision${pendingCount === 1 ? '' : 's'} waiting
-            </span>
-          ` : `
-            <span class="page-hero-status-pill green">✓ All clear</span>
-          `}
         </div>
         <div class="page-hero-subtitle">
-          WhatsApp · Email · Instagram · TikTok
+          WhatsApp · Email · Instagram · TikTok · Agent${unreadCount ? ` · ${unreadCount} unread` : ''}
         </div>
       </div>
 
-    <div class="page-hero-actions">
-      <div class="inbox-mode-control">
-        <span class="inbox-mode-label">Mode:</span>
-        <div class="inbox-select-wrapper">
-          <select class="inbox-mode-select" onchange="setInboxMode(this.value)" aria-label="Inbox Response Mode">
-            <option value="draft" ${workspace.inboxMode === 'draft' ? 'selected' : ''}>Draft for me</option>
-            <option value="routine" ${workspace.inboxMode === 'routine' ? 'selected' : ''}>Reply to routine</option>
-            <option value="manual" ${workspace.inboxMode === 'manual' ? 'selected' : ''}>Manual handling</option>
-          </select>
-          <svg class="inbox-select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      <div class="page-hero-actions">
+        <div class="inbox-mode-control">
+          <span class="inbox-mode-label">Mode:</span>
+          <div class="inbox-select-wrapper">
+            <select class="inbox-mode-select" onchange="setInboxMode(this.value)" aria-label="Inbox Response Mode">
+              <option value="draft" ${workspace.inboxMode === 'draft' ? 'selected' : ''}>Draft for me</option>
+              <option value="routine" ${workspace.inboxMode === 'routine' ? 'selected' : ''}>Reply to routine</option>
+              <option value="manual" ${workspace.inboxMode === 'manual' ? 'selected' : ''}>Manual handling</option>
+            </select>
+            <svg class="inbox-select-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </div>
         </div>
+        <a href="#apps?category=messaging" class="page-hero-btn-secondary" title="Manage messaging apps in Connected Apps">
+          <span>Channels</span>
+        </a>
       </div>
-      <a href="#apps?category=messaging" class="page-hero-btn-secondary" title="Manage messaging apps in Connected Apps">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-        <span>Channels</span>
-      </a>
     </div>
   `;
   container.append(heroBar);
 
-  // Modern Header Pill Filters
   const filterStrip = el('div', '', 'page-hero-tabs');
   filterStrip.style.marginBottom = '20px';
   filterStrip.innerHTML = `
-    <button class="page-hero-tab ${currentInboxFilter === 'all' ? 'active' : ''}" onclick="setInboxFilter('all')">All Messages (${workspace.conversations.length})</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'pending' ? 'active' : ''}" onclick="setInboxFilter('pending')">Needs Decision (${pendingCount})</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'whatsapp' ? 'active' : ''}" onclick="setInboxFilter('whatsapp')">WhatsApp (3)</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'email' ? 'active' : ''}" onclick="setInboxFilter('email')">Email (1)</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'instagram' ? 'active' : ''}" onclick="setInboxFilter('instagram')">Instagram (1)</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'tiktok' ? 'active' : ''}" onclick="setInboxFilter('tiktok')">TikTok (1)</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'all' ? 'active' : ''}" onclick="setInboxFilter('all')">All Messages (${conversations.length})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'pending' ? 'active' : ''}" onclick="setInboxFilter('pending')">Needs Reply (${pendingCount})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'whatsapp' ? 'active' : ''}" onclick="setInboxFilter('whatsapp')">WhatsApp (${channelCounts.whatsapp})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'email' ? 'active' : ''}" onclick="setInboxFilter('email')">Email (${channelCounts.email})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'instagram' ? 'active' : ''}" onclick="setInboxFilter('instagram')">Instagram (${channelCounts.instagram})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'tiktok' ? 'active' : ''}" onclick="setInboxFilter('tiktok')">TikTok (${channelCounts.tiktok})</button>
+    ${channelCounts.agent ? `<button class="page-hero-tab ${currentInboxFilter === 'agent' ? 'active' : ''}" onclick="setInboxFilter('agent')">Agent (${channelCounts.agent})</button>` : ''}
   `;
   container.append(filterStrip);
 
   const list = el('div');
-  const filtered = workspace.conversations.filter(c => {
-    if (currentInboxFilter === 'pending') return c.status === 'needs_approval';
+  const filtered = conversations.filter(c => {
+    if (currentInboxFilter === 'pending') return c.status === 'pending';
     if (currentInboxFilter !== 'all') return c.channel === currentInboxFilter;
     return true;
   });
 
-  if (filtered.length === 0) {
+  if (!filtered.length) {
     const empty = el('div', '', 'inbox-thread-card');
     empty.style.textAlign = 'center';
     empty.style.padding = '48px 20px';
     empty.innerHTML = `
       <div style="font-size:24px; margin-bottom:8px;">☕</div>
-      <div style="font-weight:700; font-size:15px; color:#161817; margin-bottom:4px;">No messages in this filter</div>
-      <p style="font-size:12.5px; color:#777; margin:0;">All client requests in this view have been reviewed or resolved.</p>
+      <div style="font-weight:700; font-size:15px; color:#161817; margin-bottom:4px;">No conversations in this view</div>
+      <p style="font-size:12.5px; color:#777; margin:0;">Messages from your connected channels will appear here.</p>
     `;
     list.append(empty);
   }
@@ -1116,84 +1504,221 @@ function renderInbox() {
     whatsapp: { name: 'WhatsApp', short: 'WA', cls: 'wa' },
     email: { name: 'Email', short: '@', cls: 'em' },
     instagram: { name: 'Instagram', short: 'IG', cls: 'ig' },
-    tiktok: { name: 'TikTok', short: 'TT', cls: 'tt' }
+    tiktok: { name: 'TikTok', short: 'TT', cls: 'tt' },
+    agent: { name: 'Agent', short: 'AI', cls: 'em' }
   };
 
   for (const conv of filtered) {
     const card = el('div', '', 'inbox-thread-card');
-    const ch = channelBadges[conv.channel] || { name: conv.channel, short: conv.channel[0].toUpperCase(), cls: 'wa' };
-    const initials = getInitials(conv.sender);
-    const isPending = conv.status === 'needs_approval';
-    const isManual = conv.status === 'manual_handling';
-    const isSent = conv.status === 'sent';
-    const isRoutine = conv.status === 'routine_replied';
+    card.style.cursor = 'pointer';
+    card.onclick = () => openConversationThread(conv.id);
+    const ch = channelBadges[conv.channel] || { name: conv.channel, short: conv.channel.slice(0, 2).toUpperCase(), cls: 'wa' };
+    const unread = conv.unreadCount || 0;
 
     card.innerHTML = `
       <div class="thread-header">
         <div class="thread-sender-group">
           <div class="thread-avatar">
-            ${initials}
+            ${escapeHtml(getInitials(conv.sender || conv.channel))}
             <span class="thread-channel-badge ${ch.cls}">${ch.short}</span>
           </div>
           <div>
             <div class="thread-sender-name">
-              <span>${conv.sender}</span>
-              ${conv.isQuote ? '<span class="corporate-badge">B2B Quotation</span>' : ''}
+              <span>${escapeHtml(conv.sender || 'Unknown contact')}</span>
+              ${unread ? `<span class="corporate-badge" style="background:#161817;color:#fff;">${unread} new</span>` : ''}
             </div>
-            <div class="thread-time-sub">${ch.name} · ${conv.time}</div>
+            <div class="thread-time-sub">${ch.name} · ${escapeHtml(conv.time || '')}</div>
           </div>
         </div>
 
-        <span class="thread-status-tag ${isSent ? 'sent' : isManual ? 'manual' : isRoutine ? 'routine' : 'decision'}">
-          ${isSent ? '✓ Sent' : isManual ? 'You\'re handling' : isRoutine ? 'Auto-replied' : 'Needs decision'}
-        </span>
       </div>
 
       <div class="thread-customer-quote">
-        ${conv.message}
+        ${conv.lastDirection === 'outbound' ? '<span style="font-size:11px;color:#777;">You: </span>' : ''}
+        ${escapeHtml(conv.message || 'No messages yet')}
       </div>
 
-      ${isRoutine ? `
-        <div class="thread-routine-box">
-          <div class="routine-meta-line">
-            <span class="routine-badge">✓ Auto-replied under Routine Rule</span>
-            <span class="routine-rule-tag">Hours &amp; Location Query</span>
-          </div>
-          <div class="routine-text">${conv.draftText}</div>
-        </div>
-      ` : isSent ? `
-        <div class="inline-sent-confirmation">
-          <span>✓ Sent via ${ch.name}</span>
-          <span style="font-weight:400; color:#14532d;">· Message delivered to client</span>
-        </div>
-      ` : isManual ? `
-        <div class="inline-manual-banner">
-          <span>AI replies paused for this client. Assigned to business owner.</span>
-          <button class="btn-inbox-secondary" onclick="resumeAIForConversation('${conv.id}')">Resume AI replies</button>
-        </div>
-      ` : `
-        <div class="thread-vela-action-box">
-          <div class="vela-action-meta-line">
-            <span class="vela-spark-label">✦ Proposed ${ch.name} ${conv.isQuote ? 'Quotation' : 'Reply'}</span>
-            <span class="vela-context-chip">${conv.context}</span>
-          </div>
-          <div class="vela-draft-text-body">${conv.draftText}</div>
-
-          <div class="thread-actions-row">
-            <button class="btn-inbox-primary" onclick="${conv.isQuote ? `originatingScreen='inbox'; runWorkflow('review_quote')` : `approveConversation('${conv.id}', this)`}">
-              ${conv.actionLabel}
-            </button>
-            <button class="btn-inbox-secondary" onclick="pauseAIForConversation('${conv.id}', this)">I'll handle this</button>
-            ${conv.phone ? `<a href="https://wa.me/${conv.phone.replace(/[^0-9]/g,'')}" target="_blank" class="channel-direct-link">Open in WhatsApp ↗</a>` : ''}
-          </div>
-        </div>
-      `}
+      <div style="display:flex; align-items:center; gap:10px; margin-top:10px;">
+        <button type="button" class="btn-inbox-primary" onclick="event.stopPropagation(); openConversationThread('${conv.id}')">Open conversation</button>
+        ${conv.phone ? `<a href="https://wa.me/${conv.phone.replace(/[^0-9]/g, '')}" target="_blank" class="channel-direct-link" onclick="event.stopPropagation()">Open in WhatsApp ↗</a>` : ''}
+        <span style="font-size:11px;color:#888;margin-left:auto;">${conv.email ? escapeHtml(conv.email) : conv.phone ? escapeHtml(conv.phone) : ''}</span>
+      </div>
     `;
     list.append(card);
   }
 
   container.append(list);
   return container;
+}
+
+function formatChatTime(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+}
+
+function openPendingInbox() {
+  currentInboxFilter = 'pending';
+  location.hash = 'inbox';
+  renderPage();
+}
+
+function closeConversationThread() {
+  const modal = byId('conversationThreadModal');
+  if (modal) modal.style.display = 'none';
+  window.currentThreadConversation = null;
+}
+
+async function openConversationThread(id) {
+  if (!window.VelaLive || !window.VelaLive.getConversation) {
+    notify('Live conversations are unavailable right now.');
+    return;
+  }
+
+  let modal = byId('conversationThreadModal');
+  if (!modal) {
+    modal = el('div', '', 'modal-backdrop');
+    modal.id = 'conversationThreadModal';
+    modal.style.zIndex = '120';
+    modal.onclick = event => { if (event.target === modal) closeConversationThread(); };
+    document.body.append(modal);
+  }
+  modal.style.display = 'flex';
+  modal.innerHTML = '<div class="modal-card" style="max-width:640px;width:92vw;padding:24px;">Loading conversation…</div>';
+
+  try {
+    const data = await window.VelaLive.getConversation(id);
+    renderConversationThread(data.conversation);
+    try {
+      await window.VelaLive.markConversationRead(id);
+    } catch (error) { /* read receipts are best-effort */ }
+    const summary = (workspace.conversations || []).find(conv => conv.id === id);
+    if (summary) {
+      summary.unreadCount = 0;
+      save({ conversations: workspace.conversations });
+      renderPage();
+    }
+    updatePendingBadges();
+  } catch (error) {
+    closeConversationThread();
+    notify(liveError(error));
+  }
+}
+
+function renderConversationThread(conversation) {
+  const modal = byId('conversationThreadModal');
+  if (!modal) return;
+  window.currentThreadConversation = conversation;
+
+  const channelNames = { whatsapp: 'WhatsApp', email: 'Email', instagram: 'Instagram', tiktok: 'TikTok', agent: 'Agent' };
+  const channelName = channelNames[conversation.channel] || conversation.channel;
+  const status = conversation.status || 'open';
+  const statusText = status === 'pending' ? 'Needs reply' : status === 'closed' ? 'Closed' : 'Open';
+
+  const messageRows = (conversation.messages || []).map(message => {
+    const outbound = message.direction === 'outbound';
+    const agent = message.author === 'agent';
+    const background = outbound ? '#161817' : '#fff';
+    const color = outbound ? '#fff' : '#161817';
+    const label = agent ? 'Vela' : outbound ? 'You' : conversation.contactName;
+    return `
+      <div style="display:flex; flex-direction:column; align-items:${outbound ? 'flex-end' : 'flex-start'}; margin-bottom:12px;">
+        <div style="font-size:10.5px; color:#888; margin-bottom:4px;">${escapeHtml(label)} · ${formatChatTime(message.createdAt)}</div>
+        <div style="max-width:80%; background:${background}; color:${color}; padding:10px 13px; border-radius:${outbound ? '14px 14px 4px 14px' : '14px 14px 14px 4px'}; font-size:13px; line-height:1.5; white-space:pre-wrap; border:${outbound ? 'none' : '1px solid rgba(22,24,23,0.1)'};">${escapeHtml(message.body)}</div>
+      </div>
+    `;
+  }).join('');
+
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:640px; width:92vw; max-height:88vh; padding:0; display:flex; flex-direction:column; overflow:hidden;">
+      <div style="padding:16px 18px; border-bottom:1px solid rgba(22,24,23,0.1); display:flex; align-items:center; gap:12px;">
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:15px;">${escapeHtml(conversation.contactName)}</strong>
+            <span class="thread-status-tag" style="font-size:10.5px; padding:2px 7px;">${channelName}</span>
+            <span class="thread-status-tag ${status === 'pending' ? 'decision' : status === 'closed' ? 'manual' : 'sent'}" style="font-size:10.5px; padding:2px 7px;">${statusText}</span>
+          </div>
+          <div style="font-size:11.5px; color:#666; margin-top:3px;">
+            ${escapeHtml(conversation.contactEmail || conversation.contactPhone || conversation.contactHandle || '')}
+          </div>
+        </div>
+        <button type="button" class="btn-secondary" style="font-size:11.5px;padding:5px 10px;" onclick="markConversationClosed('${conversation.id}')">
+          ${status === 'closed' ? 'Reopen' : 'Mark closed'}
+        </button>
+        <button type="button" onclick="closeConversationThread()" style="background:none;border:none;cursor:pointer;font-size:18px;line-height:1;">✕</button>
+      </div>
+
+      <div class="conversation-thread-messages" style="padding:18px; overflow-y:auto; flex:1; background:#faf9f5; min-height:220px;">
+        ${messageRows || '<div style="color:#777;font-size:13px;text-align:center;">No messages yet.</div>'}
+      </div>
+
+      <div style="padding:12px 14px; border-top:1px solid rgba(22,24,23,0.1); display:flex; gap:8px; align-items:flex-end; background:#fff;">
+        <textarea id="threadReplyInput" rows="2" placeholder="Write a reply…" style="flex:1; resize:none; padding:9px 11px; border:1px solid rgba(22,24,23,0.18); border-radius:10px; font-size:13px; font-family:inherit; max-height:120px;" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendConversationReply('${conversation.id}');}"></textarea>
+        <button type="button" id="threadSendBtn" class="btn-approve" style="height:38px;padding:0 16px;font-size:12.5px;" onclick="sendConversationReply('${conversation.id}')">Send</button>
+      </div>
+    </div>
+  `;
+
+  const body = modal.querySelector('.conversation-thread-messages');
+  if (body) body.scrollTop = body.scrollHeight;
+}
+
+async function sendConversationReply(id) {
+  const input = byId('threadReplyInput');
+  const button = byId('threadSendBtn');
+  const body = (input && input.value || '').trim();
+  if (!body) return;
+  if (!window.VelaLive || !window.VelaLive.sendMessage) {
+    notify('Live messaging is unavailable right now.');
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = 'Sending…'; }
+
+  try {
+    const result = await window.VelaLive.sendMessage(id, body, 'merchant');
+    const conversation = window.currentThreadConversation;
+    if (conversation) {
+      conversation.messages = conversation.messages || [];
+      conversation.messages.push(result.message);
+      conversation.lastMessage = result.message;
+      conversation.lastMessageAt = result.message.createdAt;
+      renderConversationThread(conversation);
+    }
+    const summary = (workspace.conversations || []).find(conv => conv.id === id);
+    if (summary) {
+      summary.message = body;
+      summary.time = 'Just now';
+      summary.status = 'open';
+      summary.lastDirection = 'outbound';
+      save({ conversations: workspace.conversations });
+    }
+    updatePendingBadges();
+    renderPage();
+    notify('Reply sent.');
+  } catch (error) {
+    notify(liveError(error));
+    if (button) { button.disabled = false; button.textContent = 'Send'; }
+  }
+}
+
+async function markConversationClosed(id) {
+  if (!window.VelaLive || !window.VelaLive.setConversationStatus) {
+    notify('Live messaging is unavailable right now.');
+    return;
+  }
+  const current = (workspace.conversations || []).find(conv => conv.id === id);
+  const next = current && current.status === 'closed' ? 'open' : 'closed';
+  try {
+    await window.VelaLive.setConversationStatus(id, next);
+    if (current) {
+      current.status = next;
+      save({ conversations: workspace.conversations });
+    }
+    closeConversationThread();
+    notify(next === 'closed' ? 'Conversation closed.' : 'Conversation reopened.');
+    renderPage();
+  } catch (error) {
+    notify(liveError(error));
+  }
 }
 
 // -------------------------------------------------------------
@@ -1206,13 +1731,22 @@ function setWebsiteSection(sec) {
   renderPage();
 }
 
-function publishWebsiteChanges() {
-  save({
-    lastPublishedAt: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
-    hasUnpublishedChanges: false
-  });
-  notify('✓ Changes published to live site! Canonical URL: https://studioteni.vela.ng');
-  renderPage();
+async function publishWebsiteChanges() {
+  if (!window.VelaLive || !window.VelaLive.publish) {
+    notify('Live publishing is unavailable right now.');
+    return;
+  }
+  try {
+    const result = await window.VelaLive.publish();
+    save({
+      lastPublishedAt: new Date(result.publishedAt || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      hasUnpublishedChanges: false
+    });
+    notify(`✓ Changes published to live site! Canonical URL: https://${workspace.slug}.vela.ng`);
+    renderPage();
+  } catch (error) {
+    notify(liveError(error));
+  }
 }
 
 function copyStorefrontLink(btn) {
@@ -1365,19 +1899,33 @@ function renderWebsite() {
       </div>
       <button type="submit" class="btn-approve">Save draft changes</button>
     `;
-    form.onsubmit = e => {
+    form.onsubmit = async e => {
       e.preventDefault();
       const fd = new FormData(form);
-      save({
-        name: fd.get('name').trim(),
-        slug: fd.get('slug').trim().toLowerCase(),
-        bio: fd.get('bio').trim(),
-        location: fd.get('location').trim(),
-        serviceAreaOnly: fd.get('serviceAreaOnly') === 'on',
-        hasUnpublishedChanges: true
-      });
-      notify('Draft business details saved. Preview or Publish when ready.');
-      renderPage();
+      const button = form.querySelector('button[type="submit"]');
+      if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+      try {
+        if (!window.VelaLive || !window.VelaLive.patchMerchant) throw new Error('Live profile is unavailable.');
+        const result = await window.VelaLive.patchMerchant({
+          name: fd.get('name').trim(),
+          slug: fd.get('slug').trim().toLowerCase(),
+          bio: fd.get('bio').trim(),
+          location: fd.get('location').trim()
+        });
+        save({
+          name: fd.get('name').trim(),
+          slug: fd.get('slug').trim().toLowerCase(),
+          bio: fd.get('bio').trim(),
+          location: fd.get('location').trim(),
+          serviceAreaOnly: fd.get('serviceAreaOnly') === 'on',
+          hasUnpublishedChanges: Boolean(result.merchant && result.merchant.hasUnpublishedChanges)
+        });
+        notify('Business details saved. Preview or Publish when ready.');
+        renderPage();
+      } catch (error) {
+        notify(liveError(error));
+        if (button) { button.disabled = false; button.textContent = 'Save draft changes'; }
+      }
     };
     content.append(form);
   } else if (activeWebsiteSection === 'services') {
@@ -1405,32 +1953,38 @@ function renderWebsite() {
     content.append(wrap);
   } else if (activeWebsiteSection === 'booking') {
     const wrap = el('div', '', 'workspace-form');
+    const availability = workspace.availability || {};
+    const leadTime = availability.leadTimeMinutes ?? 120;
+    const leadOptions = [
+      { value: 0, label: 'No minimum' },
+      { value: 60, label: '1 hour before slot' },
+      { value: 120, label: '2 hours before slot' },
+      { value: 240, label: '4 hours before slot' },
+      { value: 1440, label: '24 hours in advance' }
+    ];
+    if (!leadOptions.some(option => option.value === leadTime)) {
+      leadOptions.push({ value: leadTime, label: `${leadTime} minutes before slot` });
+    }
     wrap.innerHTML = `
-      <label>Buffer Time Between Appointments
-        <select>
-          <option value="15" selected>15 minutes cleanup & prep</option>
-          <option value="20">20 minutes</option>
-          <option value="30">30 minutes</option>
+      <label>Minimum Lead Time for Online Bookings
+        <select id="bookingLeadTime">
+          ${leadOptions.map(option => `<option value="${option.value}" ${option.value === leadTime ? 'selected' : ''}>${option.label}</option>`).join('')}
         </select>
       </label>
-      <label>Minimum Lead Time for Online Bookings
-        <select>
-          <option value="2" selected>2 hours before slot</option>
-          <option value="4">4 hours before slot</option>
-          <option value="24">24 hours in advance</option>
+      <label>Buffer Time Between Appointments
+        <select disabled style="opacity:.65;">
+          <option selected>Set per service in Services</option>
         </select>
       </label>
       <label>Cancellation & Rescheduling Policy
-        <select>
-          <option value="4" selected>Free reschedule up to 4 hours prior</option>
-          <option value="12">Up to 12 hours prior</option>
-          <option value="24">Up to 24 hours prior</option>
+        <select disabled style="opacity:.65;">
+          <option selected>Policy editing is not available yet</option>
         </select>
       </label>
       <div style="background:#f4f4f1; padding:12px; border-radius:10px; font-size:12px; line-height:1.5;">
-        🔒 <strong>Deposit Enforcement:</strong> Required deposits are processed via Paystack and automatically credited to your GTBank account. The remaining balance is marked as due on arrival.
+        🔒 <strong>Deposit Enforcement:</strong> Required deposits are processed via Paystack and credited to your connected payout account. The remaining balance is marked as due on arrival.
       </div>
-      <button class="btn-approve" onclick="notify('Booking terms saved.');">Save booking policy</button>
+      <button class="btn-approve" onclick="saveBookingPolicy()">Save booking policy</button>
     `;
     content.append(wrap);
   } else if (activeWebsiteSection === 'gallery') {
@@ -1483,12 +2037,13 @@ function renderWebsite() {
           </table>
         </div>
 
-        <div style="display:flex; gap:8px; margin-top:12px; align-items:center;">
-          <button class="btn-approve" onclick="verifyCustomDomain()">Verify DNS Record</button>
+        <div style="display:flex; gap:8px; margin-top:12px; align-items:center; flex-wrap:wrap;">
+          <button class="btn-approve" onclick="saveCustomDomain()">Save domain</button>
           <span style="font-size:11.5px; color:${workspace.customDomainVerified ? '#15803d' : '#854d0e'}; font-weight:600;">
-            ${workspace.customDomainVerified ? '✓ Domain connected & SSL active' : 'Awaiting DNS verification'}
+            ${workspace.customDomainVerified ? '✓ Domain connected & SSL active' : 'DNS verification is pending'}
           </span>
         </div>
+        <p style="font-size:11.5px; color:#777; margin:8px 0 0;">Saving stores the domain. Automatic DNS verification is still being built.</p>
       </div>
     `;
     content.append(wrap);
@@ -1498,15 +2053,48 @@ function renderWebsite() {
   return container;
 }
 
-function verifyCustomDomain() {
-  const dom = byId('customDomainInput')?.value.trim();
+async function saveBookingPolicy() {
+  if (!window.VelaLive || !window.VelaLive.saveAvailability) {
+    notify('Booking policy is unavailable right now.');
+    return;
+  }
+  const select = byId('bookingLeadTime');
+  const leadTimeMinutes = parseInt(select?.value || '120', 10);
+  const availability = workspace.availability || {};
+  const rules = (availability.rules || []).map(rule => ({
+    weekday: rule.weekday,
+    startMinute: rule.startMinute,
+    endMinute: rule.endMinute
+  }));
+
+  try {
+    await window.VelaLive.saveAvailability({ rules, leadTimeMinutes });
+    workspace.availability = { ...availability, leadTimeMinutes, rules: availability.rules || [] };
+    save({ availability: workspace.availability });
+    notify('Booking lead time saved.');
+  } catch (error) {
+    notify(liveError(error));
+  }
+}
+
+async function saveCustomDomain() {
+  const dom = (byId('customDomainInput')?.value || '').trim().toLowerCase();
   if (!dom) {
     notify('Please enter your custom domain first.');
     return;
   }
-  save({ customDomain: dom, customDomainVerified: true });
-  notify(`✓ DNS Verified! https://${dom} is now configured with auto-renewing SSL.`);
-  renderPage();
+  if (!window.VelaLive || !window.VelaLive.setMerchantDomain) {
+    notify('Domain settings are unavailable right now.');
+    return;
+  }
+  try {
+    const result = await window.VelaLive.setMerchantDomain(dom);
+    save({ customDomain: result.customDomain, customDomainVerified: false });
+    notify('Domain saved. Add the DNS record; verification is still pending.');
+    renderPage();
+  } catch (error) {
+    notify(liveError(error));
+  }
 }
 
 // -------------------------------------------------------------
@@ -1537,6 +2125,13 @@ function renderServices() {
   container.append(heroBar);
 
   const list = el('div', '', 'services-manager-list');
+  if (!workspace.servicesList.length) {
+    list.innerHTML = `
+      <div style="background:#fff; border:1px dashed rgba(22,24,23,0.2); border-radius:14px; padding:28px; text-align:center; color:#555; font-size:13px;">
+        No services yet. Add your first bookable service to show it on your storefront.
+      </div>
+    `;
+  }
   for (const s of workspace.servicesList) {
     const card = el('div', '', 'service-manager-row');
     card.innerHTML = `
@@ -1556,6 +2151,9 @@ function renderServices() {
           ₦${s.deposit.toLocaleString()} deposit
         </div>
         <div style="display:flex; gap:6px; margin-top:4px;">
+          <button class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="editService('${s.id}')">
+            Edit
+          </button>
           <button class="btn-secondary" style="padding:4px 8px; font-size:11px;" onclick="archiveService('${s.id}')">
             ${s.status === 'active' ? 'Archive' : 'Restore'}
           </button>
@@ -1570,42 +2168,115 @@ function renderServices() {
   return container;
 }
 
-function openAddServiceModal() {
-  const name = prompt('Enter new service name:');
-  if (!name) return;
-  const price = parseInt(prompt('Enter price in Naira (e.g. 12000):', '12000'), 10) || 12000;
-  const deposit = parseInt(prompt('Enter required deposit in Naira (e.g. 2000):', '2000'), 10) || 2000;
-  
-  const newSvc = {
-    id: 'srv-' + (workspace.servicesList.length + 1),
-    name: name.trim(),
-    duration: 45,
-    buffer: 15,
-    price,
-    deposit,
-    staff: 'Dele (Chair 1)',
-    status: 'active',
-    desc: 'Professional studio service tailored to client requirements.'
-  };
-
-  save({
-    servicesList: [...workspace.servicesList, newSvc],
-    hasUnpublishedChanges: true
+async function openAddServiceModal() {
+  const values = await appDialog({
+    title: 'Add a service',
+    message: 'Create a bookable service for this workspace.',
+    confirmLabel: 'Add service',
+    fields: [
+      { name: 'name', label: 'Service name', placeholder: 'Signature haircut', required: true, maxLength: 120 },
+      { name: 'price', label: 'Price (₦)', type: 'number', min: 1, step: 1, value: 12000, required: true },
+      { name: 'deposit', label: 'Deposit (₦)', type: 'number', min: 0, step: 1, value: 2000, required: true },
+      { name: 'duration', label: 'Duration (minutes)', type: 'number', min: 5, step: 5, value: 45, required: true }
+    ],
+    validate: input => {
+      const price = parseInt(input.price, 10);
+      if (!Number.isFinite(price) || price <= 0) return 'Enter a valid price in Naira.';
+      const deposit = parseInt(input.deposit, 10);
+      if (!Number.isFinite(deposit) || deposit < 0 || deposit > price) return 'Deposit must be between ₦0 and the price.';
+      const duration = parseInt(input.duration, 10);
+      if (!Number.isFinite(duration) || duration < 5) return 'Duration must be at least 5 minutes.';
+      return null;
+    }
   });
-  notify(`Added "${newSvc.name}" to catalogue and website draft.`);
-  renderPage();
+  if (!values) return;
+  const name = values.name;
+  const price = parseInt(values.price, 10);
+  const deposit = parseInt(values.deposit, 10);
+
+  if (!window.VelaLive || !window.VelaLive.createService) {
+    notify('Live services are unavailable right now.');
+    return;
+  }
+  try {
+    await window.VelaLive.createService({
+      name: name.trim(),
+      description: 'Professional studio service tailored to client requirements.',
+      durationMinutes: parseInt(values.duration, 10),
+      bufferMinutes: 15,
+      priceKobo: price * 100,
+      depositKobo: deposit * 100
+    });
+    notify(`Added "${name.trim()}" to the catalogue.`);
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
 }
 
-function archiveService(id) {
+async function editService(id) {
+  const svc = (workspace.servicesList || []).find(s => s.id === id);
+  if (!svc) return;
+  if (!window.VelaLive || !window.VelaLive.updateService) {
+    notify('Live services are unavailable right now.');
+    return;
+  }
+
+  const values = await appDialog({
+    title: 'Edit service',
+    message: 'Update the details clients see when they book this service.',
+    confirmLabel: 'Save changes',
+    fields: [
+      { name: 'name', label: 'Service name', value: svc.name, required: true, maxLength: 120 },
+      { name: 'price', label: 'Price (₦)', type: 'number', min: 1, step: 1, value: svc.price, required: true },
+      { name: 'deposit', label: 'Deposit (₦)', type: 'number', min: 0, step: 1, value: svc.deposit, required: true },
+      { name: 'duration', label: 'Duration (minutes)', type: 'number', min: 5, step: 5, value: svc.duration, required: true }
+    ],
+    validate: input => {
+      const price = parseInt(input.price, 10);
+      if (!Number.isFinite(price) || price <= 0) return 'Enter a valid price in Naira.';
+      const deposit = parseInt(input.deposit, 10);
+      if (!Number.isFinite(deposit) || deposit < 0 || deposit > price) return 'Deposit must be between ₦0 and the price.';
+      const duration = parseInt(input.duration, 10);
+      if (!Number.isFinite(duration) || duration < 5) return 'Duration must be at least 5 minutes.';
+      return null;
+    }
+  });
+  if (!values) return;
+  const name = values.name;
+  const price = parseInt(values.price, 10);
+  const deposit = parseInt(values.deposit, 10);
+  const duration = parseInt(values.duration, 10);
+
+  try {
+    await window.VelaLive.updateService(id, {
+      name: name.trim(),
+      priceKobo: price * 100,
+      depositKobo: deposit * 100,
+      durationMinutes: duration
+    });
+    notify(`Service "${name.trim()}" updated.`);
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
+}
+
+async function archiveService(id) {
   const svc = workspace.servicesList.find(s => s.id === id);
   if (!svc) return;
-  svc.status = svc.status === 'active' ? 'archived' : 'active';
-  save({
-    servicesList: [...workspace.servicesList],
-    hasUnpublishedChanges: true
-  });
-  notify(`Service "${svc.name}" is now ${svc.status}.`);
-  renderPage();
+  if (!window.VelaLive || !window.VelaLive.setServiceArchived) {
+    notify('Live services are unavailable right now.');
+    return;
+  }
+  const archived = svc.status === 'active';
+  try {
+    await window.VelaLive.setServiceArchived(id, archived);
+    notify(`Service "${svc.name}" is now ${archived ? 'archived' : 'active'}.`);
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
 }
 
 // -------------------------------------------------------------
@@ -1742,50 +2413,12 @@ function renderGallery() {
       </label>
     </div>
 
-    <div style="margin-top:14px; display:flex; gap:10px; align-items:center;">
-      <input type="file" id="lookFileInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
-      <button class="btn-approve" onclick="byId('lookFileInput').click()">Choose phone photo...</button>
-      <span id="uploadStatusText" style="font-size:12px; color:#666;">No file selected</span>
+    <div style="margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <button class="btn-approve" onclick="addPortfolioLook()">Add look by image URL</button>
+      <span style="font-size:12px; color:#666;">Use a public HTTPS image link. Direct uploads need an image host.</span>
     </div>
   `;
   container.append(uploader);
-
-  setTimeout(() => {
-    const fileInput = byId('lookFileInput');
-    if (fileInput) {
-      fileInput.onchange = () => {
-        const file = fileInput.files[0];
-        if (!file) return;
-        const consent = byId('clientConsentCheck').checked;
-        if (!consent) {
-          notify('Please confirm client permission before publishing.');
-          return;
-        }
-        byId('uploadStatusText').textContent = `Reading ${file.name}...`;
-        const reader = new FileReader();
-        reader.onload = () => {
-          const title = byId('newLookTitle').value.trim() || 'New Studio Style';
-          const [svcId, svcName] = (byId('newLookService').value || 'srv-1|Haircut').split('|');
-          const newPhoto = {
-            id: 'look-' + Date.now().toString(36),
-            title,
-            serviceId: svcId,
-            serviceName: svcName,
-            category: 'Lookbook',
-            src: reader.result,
-            isCover: false
-          };
-          save({
-            photos: [newPhoto, ...workspace.photos],
-            hasUnpublishedChanges: true
-          });
-          notify(`Added "${title}" attached to ${svcName}!`);
-          renderPage();
-        };
-        reader.readAsDataURL(file);
-      };
-    }
-  }, 50);
 
   const grid = el('div', '', 'gallery-grid');
   for (const photo of workspace.photos) {
@@ -1822,13 +2455,60 @@ function testBookLook(lookId, serviceName) {
   openLivePreviewModal('mobile');
 }
 
-function deleteLook(lookId) {
-  save({
-    photos: workspace.photos.filter(p => p.id !== lookId),
-    hasUnpublishedChanges: true
-  });
-  notify('Look removed from gallery.');
-  renderPage();
+async function addPortfolioLook() {
+  if (!window.VelaLive || !window.VelaLive.createPortfolioItem) {
+    notify('Portfolio is unavailable right now.');
+    return;
+  }
+  const title = (byId('newLookTitle')?.value || '').trim();
+  if (!title) {
+    notify('Add a style name first.');
+    return;
+  }
+  const consent = byId('clientConsentCheck')?.checked;
+  if (!consent) {
+    notify('Please confirm client permission before publishing.');
+    return;
+  }
+  const imageUrl = ((await appPrompt('Enter the public image URL for this look.', {
+    title: 'Add a look to the gallery',
+    label: 'Public HTTPS image URL',
+    type: 'url',
+    value: 'https://',
+    placeholder: 'https://cdn.example.com/look.jpg',
+    confirmLabel: 'Add to lookbook'
+  })) || '').trim();
+  if (!/^https:\/\//i.test(imageUrl)) {
+    notify('Use a public HTTPS image URL.');
+    return;
+  }
+  const [serviceId] = (byId('newLookService')?.value || '').split('|');
+  try {
+    await window.VelaLive.createPortfolioItem({
+      title,
+      imageUrl,
+      serviceId: serviceId || null,
+      isCover: false
+    });
+    notify(`Added "${title}" to the lookbook.`);
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
+}
+
+async function deleteLook(lookId) {
+  if (!window.VelaLive || !window.VelaLive.deletePortfolioItem) {
+    notify('Portfolio is unavailable right now.');
+    return;
+  }
+  try {
+    await window.VelaLive.deletePortfolioItem(lookId);
+    notify('Look removed from gallery.');
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
 }
 
 // =============================================================
@@ -2763,19 +3443,25 @@ function renderBookings() {
       </div>
     </div>
     <div class="page-hero-tabs">
-      <button class="page-hero-tab ${bookingFilter === 'all' ? 'active' : ''}" onclick="bookingFilter='all'; renderPage();">All Staff</button>
-      <button class="page-hero-tab ${bookingFilter === 'dele' ? 'active' : ''}" onclick="bookingFilter='dele'; renderPage();">Dele (Chair 1)</button>
+      <button class="page-hero-tab ${bookingFilter === 'all' ? 'active' : ''}" onclick="bookingFilter='all'; renderPage();">All bookings</button>
       <button class="page-hero-tab ${bookingFilter === 'walkin' ? 'active' : ''}" onclick="bookingFilter='walkin'; renderPage();">Walk-ins</button>
     </div>
   `;
   container.append(heroBar);
 
   const list = el('div');
-  const items = workspace.bookingsList.filter(b => {
-    if (bookingFilter === 'dele') return b.staff.includes('Dele');
+  const items = (workspace.bookingsList || []).filter(b => {
     if (bookingFilter === 'walkin') return b.source === 'Walk-in' || b.clientName.includes('Walk-in');
     return true;
   });
+
+  if (!items.length) {
+    list.innerHTML = `
+      <div style="background:#fff; border:1px dashed rgba(22,24,23,0.2); border-radius:14px; padding:28px; text-align:center; color:#555; font-size:13px;">
+        No bookings in the next 30 days. New bookings and walk-ins will appear here.
+      </div>
+    `;
+  }
 
   for (const b of items) {
     const card = el('div', '', 'booking-agenda-card');
@@ -2785,7 +3471,10 @@ function renderBookings() {
           <span style="font-family:'JetBrains Mono'; font-size:11px; color:#888;">#${b.id}</span>
           <div class="agenda-client-name">${b.clientName}</div>
         </div>
-        <div class="agenda-slot-time">${b.dateSlot}</div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+          <span class="inbox-status-tag" style="${b.apiStatus === 'cancelled' ? 'background:#fee2e2;color:#991b1b;' : b.apiStatus === 'completed' ? 'background:#dcfce7;color:#166534;' : 'background:#f4f4f1;color:#555;'}">${b.status}</span>
+          <div class="agenda-slot-time">${b.dateSlot}</div>
+        </div>
       </div>
       <div class="agenda-meta">
         <span>✂️ <strong>${b.serviceName}</strong></span>
@@ -2796,6 +3485,10 @@ function renderBookings() {
       <div class="agenda-actions">
         <button class="btn-secondary" style="font-size:11.5px; padding:4px 10px;" onclick="location.hash='clients'">View client profile</button>
         <button class="btn-secondary" style="font-size:11.5px; padding:4px 10px;" onclick="location.hash='money'">View balance in Money</button>
+        ${b.apiStatus === 'confirmed' ? `
+          <button class="btn-secondary" style="font-size:11.5px; padding:4px 10px;" onclick="rescheduleBooking('${b.apiId}')">Reschedule</button>
+          <button class="btn-secondary" style="font-size:11.5px; padding:4px 10px; color:#b91c1c;" onclick="cancelBooking('${b.apiId}')">Cancel</button>
+        ` : ''}
         ${b.clientPhone ? `<a href="https://wa.me/${b.clientPhone.replace(/[^0-9]/g,'')}" target="_blank" class="section-link" style="align-self:center; margin-left:auto;">Message WhatsApp</a>` : ''}
       </div>
     `;
@@ -2806,13 +3499,84 @@ function renderBookings() {
   return container;
 }
 
+async function rescheduleBooking(apiId) {
+  if (!window.VelaLive || !window.VelaLive.rescheduleBooking) {
+    notify('Live bookings are unavailable right now.');
+    return;
+  }
+  const suggested = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const pad = value => String(value).padStart(2, '0');
+  const defaultValue = `${suggested.getFullYear()}-${pad(suggested.getMonth() + 1)}-${pad(suggested.getDate())}T10:00`;
+  const value = await appPrompt('Choose the new date and time for this booking.', {
+    title: 'Reschedule booking',
+    label: 'New date and time',
+    type: 'datetime-local',
+    value: defaultValue,
+    confirmLabel: 'Reschedule'
+  });
+  if (!value) return;
+  const startsAt = new Date(value);
+  if (Number.isNaN(startsAt.getTime()) || startsAt <= new Date()) {
+    notify('Pick a valid time in the future.');
+    return;
+  }
+
+  try {
+    await window.VelaLive.rescheduleBooking(apiId, startsAt.toISOString());
+    notify('Booking rescheduled.');
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
+}
+
+async function cancelBooking(apiId) {
+  if (!window.VelaLive || !window.VelaLive.cancelBooking) {
+    notify('Live bookings are unavailable right now.');
+    return;
+  }
+  const result = await appDialog({
+    title: 'Cancel this booking?',
+    message: 'The slot will be released immediately and the client will be notified. This cannot be undone.',
+    confirmLabel: 'Cancel booking',
+    cancelLabel: 'Keep booking',
+    destructive: true,
+    fields: [{ name: 'reason', label: 'Reason (optional)', type: 'textarea', required: false, rows: 2, placeholder: 'Client asked to move to next week' }]
+  });
+  if (!result) return;
+  const reason = result.reason || '';
+  try {
+    await window.VelaLive.cancelBooking(apiId, reason.trim());
+    notify('Booking cancelled and slot released.');
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
+  }
+}
+
 // -------------------------------------------------------------
 // WALK-IN APPOINTMENT HANDLERS
 // -------------------------------------------------------------
 function openWalkInModal() {
   const modal = byId('walkInModal');
   if (!modal) return;
+
+  const serviceSelect = byId('walkInService');
+  if (serviceSelect) {
+    const active = (workspace.servicesList || []).filter(service => service.status === 'active');
+    serviceSelect.innerHTML = active.length
+      ? active.map(service => `<option value="${service.id}">${escapeHtml(service.name)} (₦${service.price.toLocaleString()})</option>`).join('')
+      : '<option value="">No active services</option>';
+  }
+
+  const staffSelect = byId('walkInStaff');
+  if (staffSelect) {
+    staffSelect.innerHTML = '<option value="">Any available</option>' +
+      (workspace.staffList || []).map(member => `<option value="${member.id}">${escapeHtml(member.name)}</option>`).join('');
+  }
+
   modal.style.display = 'flex';
+  updateWalkInPriceHint();
   const nameInput = byId('walkInName');
   if (nameInput) {
     nameInput.value = 'Walk-in Client';
@@ -2834,94 +3598,63 @@ function updateWalkInPriceHint() {
   const paymentSelect = byId('walkInPayment');
   if (!serviceSelect || !paymentSelect) return;
 
-  const parts = (serviceSelect.value || '').split('|');
-  const price = parseInt(parts[1], 10) || 10000;
-  const deposit = Math.min(2000, price);
-  const balance = price - deposit;
+  const service = (workspace.servicesList || []).find(item => item.id === serviceSelect.value);
+  if (!service) {
+    paymentSelect.innerHTML = '<option value="">Add an active service first</option>';
+    return;
+  }
+
+  const price = service.price;
+  const deposit = service.deposit;
+  const balance = Math.max(price - deposit, 0);
 
   paymentSelect.innerHTML = `
     <option value="full">₦${price.toLocaleString()} Full payment collected (Cash / POS / Transfer)</option>
-    <option value="deposit">₦${deposit.toLocaleString()} Deposit collected · ₦${balance.toLocaleString()} due after cut</option>
-    <option value="post">Pay after haircut (Full balance due)</option>
+    <option value="deposit">₦${deposit.toLocaleString()} Deposit collected · ₦${balance.toLocaleString()} due after service</option>
+    <option value="post">Pay after service (Full balance due)</option>
   `;
 }
 
-function handleWalkInSubmit() {
+async function handleWalkInSubmit() {
   const nameInput = byId('walkInName');
   const phoneInput = byId('walkInPhone');
   const serviceSelect = byId('walkInService');
   const staffSelect = byId('walkInStaff');
-  const paymentSelect = byId('walkInPayment');
   const notesInput = byId('walkInNotes');
 
   const clientName = (nameInput?.value || 'Walk-in Client').trim() || 'Walk-in Client';
   const clientPhone = (phoneInput?.value || '').trim();
-  const rawService = serviceSelect?.value || 'Signature Haircut & Beard Trim|10000';
-  const [serviceName, priceStr] = rawService.split('|');
-  const totalPrice = parseInt(priceStr, 10) || 10000;
-  const staff = staffSelect?.value || 'Dele (Chair 1)';
-  const paymentMode = paymentSelect?.value || 'full';
-  const notes = (notesInput?.value || '').trim() || 'Walk-in arrival at studio';
+  const serviceId = serviceSelect?.value || '';
+  const staffId = staffSelect?.value || '';
+  const notes = (notesInput?.value || '').trim();
 
-  let depositPaid = 0;
-  let balanceDue = totalPrice;
-  let status = 'Walk-in Confirmed · Balance Due';
-
-  if (paymentMode === 'full') {
-    depositPaid = totalPrice;
-    balanceDue = 0;
-    status = 'Confirmed · Paid in Full';
-  } else if (paymentMode === 'deposit') {
-    depositPaid = Math.min(2000, totalPrice);
-    balanceDue = totalPrice - depositPaid;
-    status = `Confirmed · ₦${depositPaid.toLocaleString()} Deposit Paid`;
-  } else {
-    depositPaid = 0;
-    balanceDue = totalPrice;
-    status = 'Walk-in Confirmed · Pay After Service';
+  if (!serviceId) {
+    notify('Add an active service before recording a walk-in.');
+    return;
+  }
+  if (!window.VelaLive || !window.VelaLive.createWalkIn) {
+    notify('Live bookings are unavailable right now.');
+    return;
   }
 
-  const now = new Date();
-  const timeStr = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const newId = `VB-${100 + (workspace.bookingsList ? workspace.bookingsList.length : 3) + 1}`;
-
-  const newBooking = {
-    id: newId,
-    clientName,
-    clientPhone,
-    serviceName: serviceName || 'Signature Haircut & Beard Trim',
-    dateSlot: `Today at ${timeStr} (Just now)`,
-    staff,
-    totalPrice,
-    depositPaid,
-    balanceDue,
-    status,
-    source: 'Walk-in',
-    notes
+  const body = {
+    serviceId,
+    startsAt: new Date().toISOString(),
+    clientName
   };
+  if (clientPhone) body.clientPhone = clientPhone;
+  if (notes) body.notes = notes;
+  if (staffId) body.staffId = staffId;
 
-  if (!workspace.bookingsList) workspace.bookingsList = [];
-  workspace.bookingsList.unshift(newBooking);
-  workspace.walkIns = (workspace.walkIns || 0) + 1;
-
-  if (clientName && clientName.toLowerCase() !== 'walk-in client') {
-    clientsDirectory.unshift({
-      name: clientName,
-      phone: clientPhone || 'Walk-in',
-      email: '',
-      visits: 1,
-      spend: depositPaid,
-      lastService: serviceName,
-      lastDate: `Today ${timeStr}`,
-      notes: notes || 'Walk-in arrival recorded at front desk'
-    });
+  try {
+    await window.VelaLive.createWalkIn(body);
+    notify(`✓ Walk-in recorded for ${clientName}.`);
+    closeWalkInModal();
+    bookingFilter = 'all';
+    window.VelaLive.refresh();
+  } catch (error) {
+    notify(liveError(error));
   }
-
-  save({ bookingsList: [...workspace.bookingsList], walkIns: workspace.walkIns });
-  notify(`✓ Walk-in recorded: ${clientName} assigned to ${staff}.`);
-  closeWalkInModal();
-  bookingFilter = 'all';
-  renderPage();
 }
 
 function recordWalkIn(btn) {
@@ -2968,16 +3701,42 @@ function recordWalkIn(btn) {
 // -------------------------------------------------------------
 // RENDER CLIENTS (360° CUSTOMER DIRECTORY)
 // -------------------------------------------------------------
-const clientsDirectory = [
-  { name: 'Tobi Adebayo', phone: '+234 802 345 6789', email: 'tobi.a@gmail.com', visits: 4, spend: 38000, lastService: 'Signature Haircut & Beard', lastDate: 'Today 1:00 PM', notes: 'Prefers sharp hairline, Dele chair 1' },
-  { name: 'Kemi Adeleke', phone: '+234 803 111 2233', email: 'kemi.adeleke@horizoncap.ng', company: 'Horizon Capital', visits: 1, spend: 350000, lastService: '18-Staff Corporate Headshots', lastDate: 'Inquiry 28m ago', notes: 'HR coordinator for Horizon Capital on-location shoot' },
-  { name: 'Chuka Nnamdi', phone: '+234 809 112 3344', email: 'chuka.n@yahoo.com', visits: 1, spend: 10000, lastService: 'Signature Haircut & Beard', lastDate: 'Today 4:15 PM', notes: 'First-time client, reserved via WhatsApp' },
-  { name: 'Babatunde Ojo', phone: '+234 803 998 7766', email: 'babatunde@ojo.ng', visits: 6, spend: 52000, lastService: 'Executive Low Taper', lastDate: 'Today 2:30 PM', notes: 'Regular Friday client' },
-  { name: 'Mrs. Yemi Balogun', phone: '+234 805 443 2211', email: 'yemi.balogun@gmail.com', visits: 2, spend: 350000, lastService: 'Wedding Photography', lastDate: 'Friday 27 Nov', notes: 'Lekki Catholic church wedding' }
-];
+function getClientsDirectory() {
+  const byKey = new Map();
+  for (const booking of workspace.bookingsList || []) {
+    const key = (booking.clientPhone || booking.clientName || '').trim().toLowerCase();
+    if (!key) continue;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.visits += 1;
+      existing.spend += booking.totalPrice;
+      if (!existing.lastStartsAt || new Date(booking.startsAt) >= new Date(existing.lastStartsAt)) {
+        existing.lastService = booking.serviceName;
+        existing.lastDate = booking.dateSlot;
+        existing.lastStartsAt = booking.startsAt;
+      }
+      if (!existing.email && booking.clientEmail) existing.email = booking.clientEmail;
+    } else {
+      byKey.set(key, {
+        name: booking.clientName,
+        phone: booking.clientPhone || 'No phone',
+        email: booking.clientEmail || '',
+        company: '',
+        visits: 1,
+        spend: booking.totalPrice,
+        lastService: booking.serviceName,
+        lastDate: booking.dateSlot,
+        lastStartsAt: booking.startsAt,
+        notes: booking.notes || ''
+      });
+    }
+  }
+  return [...byKey.values()].sort((a, b) => new Date(b.lastStartsAt) - new Date(a.lastStartsAt));
+}
 
 function renderClients() {
   const container = el('div');
+  const clientsDirectory = getClientsDirectory();
   
   const heroBar = el('div', '', 'page-hero-header');
   heroBar.innerHTML = `
@@ -2994,6 +3753,16 @@ function renderClients() {
     </div>
   `;
   container.append(heroBar);
+
+  if (!clientsDirectory.length) {
+    const empty = el('div');
+    empty.innerHTML = `
+      <div style="background:#fff; border:1px dashed rgba(22,24,23,0.2); border-radius:14px; padding:28px; text-align:center; color:#555; font-size:13px;">
+        No clients yet. Clients appear here after their first booking.
+      </div>
+    `;
+    container.append(empty);
+  }
 
   for (const c of clientsDirectory) {
     const card = el('div', '', 'client-profile-card');
@@ -3058,19 +3827,25 @@ function renderMoney() {
   `;
   container.append(heroBar);
 
+  const invoices = workspace.invoicesList || [];
+  const liveInvoices = invoices.filter(invoice => invoice.status !== 'Void');
+  const totalInvoiced = liveInvoices.reduce((sum, invoice) => sum + invoice.total, 0);
+  const paidTotal = liveInvoices.reduce((sum, invoice) => sum + invoice.paid, 0);
+  const outstanding = liveInvoices.reduce((sum, invoice) => sum + invoice.balance, 0);
+
   const stats = el('div', '', 'money-stats-grid');
   stats.innerHTML = `
     <div class="money-stat-card">
-      <div class="money-stat-label">Total Invoiced & Quoted</div>
-      <div class="money-stat-val">₦842,000</div>
+      <div class="money-stat-label">Total Invoiced</div>
+      <div class="money-stat-val">₦${totalInvoiced.toLocaleString()}</div>
     </div>
     <div class="money-stat-card">
-      <div class="money-stat-label">Deposits Verified</div>
-      <div class="money-stat-val" style="color:#15803d;">₦332,000</div>
+      <div class="money-stat-label">Paid</div>
+      <div class="money-stat-val" style="color:#15803d;">₦${paidTotal.toLocaleString()}</div>
     </div>
     <div class="money-stat-card">
       <div class="money-stat-label">Outstanding Balances</div>
-      <div class="money-stat-val" style="color:#b45309;">₦510,000</div>
+      <div class="money-stat-val" style="color:#b45309;">₦${outstanding.toLocaleString()}</div>
     </div>
   `;
   container.append(stats);
@@ -3078,70 +3853,510 @@ function renderMoney() {
   const ledger = el('div', '', 'inbox-item-card');
   ledger.style.padding = '0';
   ledger.style.overflow = 'hidden';
+  const invoiceRows = invoices.length
+    ? invoices.map(invoice => {
+        const badge = invoice.status === 'Paid'
+          ? 'background:#dcfce7; color:#166534;'
+          : invoice.status === 'Void'
+            ? 'background:#f3f4f6; color:#6b7280;'
+            : 'background:#fef3c7; color:#92400e;';
+        return `
+          <tr>
+            <td><strong style="font-family:'JetBrains Mono';">#${escapeHtml(String(invoice.number))}</strong></td>
+            <td>${escapeHtml(invoice.clientName)}</td>
+            <td>${escapeHtml(invoice.description)}</td>
+            <td><strong>₦${invoice.total.toLocaleString()}</strong></td>
+            <td style="color:#15803d; font-weight:700;">₦${invoice.paid.toLocaleString()}</td>
+            <td style="color:#b45309; font-weight:700;">₦${invoice.balance.toLocaleString()}</td>
+            <td><span class="inbox-status-tag" style="${badge}">${escapeHtml(invoice.status)}</span></td>
+          </tr>
+        `;
+      }).join('')
+    : '<tr><td colspan="7" style="text-align:center; color:#666; padding:24px;">No invoices yet. New invoices will appear here.</td></tr>';
+
   ledger.innerHTML = `
     <table class="ledger-table">
       <thead>
         <tr>
           <th>Reference</th>
           <th>Client</th>
-          <th>Service</th>
+          <th>Description</th>
           <th>Total</th>
-          <th>Deposit Paid</th>
+          <th>Paid</th>
           <th>Balance Due</th>
           <th>Status</th>
         </tr>
       </thead>
-      <tbody>
-        <tr>
-          <td><strong style="font-family:'JetBrains Mono';">#VQ-2026-112</strong></td>
-          <td>Kemi Adeleke (Horizon Capital)</td>
-          <td>18 Staff Corporate Headshots</td>
-          <td><strong>₦350,000</strong></td>
-          <td style="color:#15803d; font-weight:700;">₦140,000 (40%)</td>
-          <td style="color:#b45309; font-weight:700;">₦210,000</td>
-          <td><span class="inbox-status-tag" style="background:#fef3c7; color:#92400e;">Quoted</span></td>
-        </tr>
-        <tr>
-          <td><strong style="font-family:'JetBrains Mono';">#INV-101</strong></td>
-          <td>Tobi Adebayo</td>
-          <td>Signature Haircut & Beard</td>
-          <td>₦10,000</td>
-          <td style="color:#15803d;">₦2,000</td>
-          <td>₦8,000</td>
-          <td><span class="inbox-status-tag" style="background:#dcfce7; color:#166534;">Deposit Paid</span></td>
-        </tr>
-        <tr>
-          <td><strong style="font-family:'JetBrains Mono';">#INV-102</strong></td>
-          <td>Babatunde Ojo</td>
-          <td>Executive Low Taper Fade</td>
-          <td>₦8,000</td>
-          <td style="color:#15803d;">₦2,000</td>
-          <td>₦6,000</td>
-          <td><span class="inbox-status-tag" style="background:#dcfce7; color:#166534;">Deposit Paid</span></td>
-        </tr>
-        <tr>
-          <td><strong style="font-family:'JetBrains Mono';">#INV-103</strong></td>
-          <td>Chuka Nnamdi</td>
-          <td>Signature Haircut & Beard</td>
-          <td>₦10,000</td>
-          <td style="color:#15803d; font-weight:600;">₦${(workspace.bookingsList?.find(b => b.clientName.includes('Chuka'))?.depositPaid ?? 2000).toLocaleString()}</td>
-          <td style="color:#b45309; font-weight:600;">₦${(workspace.bookingsList?.find(b => b.clientName.includes('Chuka'))?.balanceDue ?? 8000).toLocaleString()}</td>
-          <td><span class="inbox-status-tag" style="background:#dcfce7; color:#166534;">Deposit Paid</span></td>
-        </tr>
-        <tr>
-          <td><strong style="font-family:'JetBrains Mono';">#VJ-394</strong></td>
-          <td>Mrs. Yemi Balogun</td>
-          <td>Wedding Shoot (Balogun)</td>
-          <td>₦350,000</td>
-          <td style="color:#15803d; font-weight:700;">₦140,000</td>
-          <td style="color:#b45309;">₦210,000</td>
-          <td><span class="inbox-status-tag" style="background:#dcfce7; color:#166534;">Deposit Verified</span></td>
-        </tr>
-      </tbody>
+      <tbody>${invoiceRows}</tbody>
     </table>
   `;
   container.append(ledger);
 
+  const payments = workspace.paymentsList || [];
+  const paymentSection = el('div');
+  paymentSection.style.marginTop = '28px';
+  paymentSection.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <div>
+        <h3 style="margin:0; font-size:15px; font-weight:700;">Recorded payments</h3>
+        <p style="margin:3px 0 0; font-size:12px; color:#666;">Verified gateway payments linked to your invoices.</p>
+      </div>
+    </div>
+    <div style="border:1px solid #deded9; border-radius:12px; overflow:hidden;">
+      <table class="ledger-table">
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Channel</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Paid</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${payments.length ? payments.map(payment => {
+            const badge = payment.status === 'succeeded'
+              ? 'background:#dcfce7; color:#166534;'
+              : payment.status === 'failed'
+                ? 'background:#fee2e2; color:#991b1b;'
+                : 'background:#fef3c7; color:#92400e;';
+            return `
+              <tr>
+                <td><strong style="font-family:'JetBrains Mono';">${escapeHtml(payment.reference)}</strong></td>
+                <td>${escapeHtml(payment.channel)}</td>
+                <td><strong>₦${payment.amount.toLocaleString()}</strong></td>
+                <td><span class="inbox-status-tag" style="${badge}">${escapeHtml(payment.status)}</span></td>
+                <td>${escapeHtml(payment.paidAt || '—')}</td>
+              </tr>
+            `;
+          }).join('') : '<tr><td colspan="5" style="text-align:center; color:#666; padding:24px;">No gateway payments recorded yet.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `;
+  container.append(paymentSection);
+
+  return container;
+}
+
+
+// -------------------------------------------------------------
+// RENDER BUSINESS INFORMATION
+// -------------------------------------------------------------
+function renderBusinessInfo() {
+  const container = el('div');
+  const storeUrl = workspace.slug ? `/p/${workspace.slug}` : '';
+
+  const heroBar = el('div', '', 'page-hero-header');
+  heroBar.innerHTML = `
+    <div class="page-hero-main">
+      <div class="page-hero-title-group">
+        <div class="page-hero-title-row">
+          <h1 class="page-hero-title">Business information</h1>
+        </div>
+        <div class="page-hero-subtitle">
+          Everything clients see on your storefront, booking page, and invoices
+        </div>
+      </div>
+      ${storeUrl ? `
+        <div class="page-hero-actions">
+          <a href="${escapeHtml(storeUrl)}" target="_blank" rel="noopener" class="page-hero-btn-secondary">View storefront ↗</a>
+        </div>
+      ` : ''}
+    </div>
+  `;
+  container.append(heroBar);
+
+  const form = el('form', '', 'biz-form');
+  form.innerHTML = `
+    <section class="biz-card">
+      <div class="biz-card-head">
+        <h2>Storefront identity</h2>
+        <p>The public name, link, and description clients see when they book.</p>
+      </div>
+      <div class="biz-grid">
+        <label class="biz-field">Business name
+          <input type="text" name="name" value="${escapeHtml(workspace.name)}" required maxlength="120" autocomplete="organization">
+        </label>
+        <label class="biz-field">Store URL
+          <span class="biz-prefixed">
+            <span class="biz-prefix">vela.ng/p/</span>
+            <input type="text" name="slug" value="${escapeHtml(workspace.slug)}" required maxlength="63" pattern="[a-z0-9-]+" autocomplete="off">
+          </span>
+          <span class="biz-help">3–63 lowercase letters, numbers, or hyphens.</span>
+        </label>
+        <label class="biz-field">Business type
+          <select name="trade">
+            <option value="barber" ${workspace.trade === 'barber' ? 'selected' : ''}>Barber &amp; Grooming Studio</option>
+            <option value="photographer" ${workspace.trade === 'photographer' ? 'selected' : ''}>Photography &amp; Production Studio</option>
+          </select>
+        </label>
+        <label class="biz-field">Phone number
+          <input type="tel" name="phone" value="${escapeHtml(workspace.phone || '')}" maxlength="32" autocomplete="tel" placeholder="+234 803 123 4567">
+        </label>
+        <label class="biz-field biz-field-wide">About your business
+          <textarea name="bio" rows="4" maxlength="1000" placeholder="Tell clients what you do, what makes your studio different, and what to expect.">${escapeHtml(workspace.bio || '')}</textarea>
+          <span class="biz-help">Up to 1,000 characters. Shown on your public booking page.</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="biz-card">
+      <div class="biz-card-head">
+        <h2>Contact &amp; location</h2>
+        <p>Where clients find you and how they reach the studio.</p>
+      </div>
+      <div class="biz-grid">
+        <label class="biz-field biz-field-wide">Address
+          <input type="text" name="location" value="${escapeHtml(workspace.location || '')}" maxlength="200" autocomplete="street-address" placeholder="Street, area, city">
+        </label>
+        <label class="biz-field">Contact email
+          <input type="email" name="contactEmail" value="${escapeHtml(workspace.email || '')}" maxlength="320" autocomplete="email" placeholder="hello@yourstudio.com">
+        </label>
+        <label class="biz-field">Time zone
+          <input type="text" name="timezone" value="${escapeHtml(workspace.timezone || 'Africa/Lagos')}" maxlength="64" placeholder="Africa/Lagos">
+          <span class="biz-help">IANA name, used to show booking times correctly.</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="biz-card">
+      <div class="biz-card-head">
+        <h2>Inbox preference</h2>
+        <p>How Vela should handle routine customer messages from this business.</p>
+      </div>
+      <div class="biz-grid">
+        <label class="biz-field biz-field-wide">Default AI response mode
+          <select name="inboxMode">
+            <option value="draft" ${workspace.inboxMode === 'draft' ? 'selected' : ''}>Draft for me — I approve every message</option>
+            <option value="auto" ${workspace.inboxMode === 'routine' || workspace.inboxMode === 'auto' ? 'selected' : ''}>Reply to routine enquiries automatically</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <div class="biz-form-actions">
+      <span class="biz-save-note">Saving keeps your storefront private until you publish from Website.</span>
+      <button type="submit" class="btn-approve">Save changes</button>
+    </div>
+  `;
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const newTrade = String(fd.get('trade') || workspace.trade);
+    const inboxMode = String(fd.get('inboxMode') || 'draft');
+    const slug = String(fd.get('slug') || '').trim().toLowerCase();
+    const name = String(fd.get('name') || '').trim();
+    const tradeChanged = newTrade !== workspace.trade;
+    const button = form.querySelector('button[type="submit"]');
+
+    if (!/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(slug)) {
+      notify('Store URL must be 3–63 lowercase letters, numbers, or hyphens.');
+      return;
+    }
+
+    if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+    try {
+      if (!window.VelaLive || !window.VelaLive.patchMerchant) throw new Error('Live profile is unavailable.');
+      const result = await window.VelaLive.patchMerchant({
+        name: name,
+        slug: slug,
+        trade: newTrade,
+        bio: String(fd.get('bio') || '').trim() || null,
+        location: String(fd.get('location') || '').trim() || null,
+        phone: String(fd.get('phone') || '').trim() || null,
+        contactEmail: String(fd.get('contactEmail') || '').trim() || null,
+        timezone: String(fd.get('timezone') || '').trim() || 'Africa/Lagos',
+        inboxMode: inboxMode === 'auto' ? 'auto' : 'draft'
+      });
+      save({
+        name: name,
+        slug: slug,
+        trade: newTrade,
+        bio: String(fd.get('bio') || '').trim(),
+        location: String(fd.get('location') || '').trim(),
+        phone: String(fd.get('phone') || '').trim(),
+        email: String(fd.get('contactEmail') || '').trim(),
+        timezone: String(fd.get('timezone') || '').trim(),
+        inboxMode: inboxMode === 'auto' ? 'routine' : 'draft',
+        hasUnpublishedChanges: Boolean(result.merchant && result.merchant.hasUnpublishedChanges)
+      });
+      if (tradeChanged) {
+        workspace.salesProfile = newTrade === 'photographer' ? { ...defaultSalesProfilePhotographer } : { ...defaultSalesProfileBarber };
+        save({ salesProfile: workspace.salesProfile });
+      }
+      notify('Business information saved.');
+      renderPage();
+    } catch (error) {
+      notify(liveError(error));
+      if (button) { button.disabled = false; button.textContent = 'Save changes'; }
+    }
+  };
+  container.append(form);
+
+  return container;
+}
+
+// -------------------------------------------------------------
+// RENDER STAFF & ACCESS
+// -------------------------------------------------------------
+function renderStaff() {
+  const container = el('div');
+  const members = workspace.staffList || [];
+  const currentUser = workspace.currentUser || null;
+  const isOwner = Boolean(currentUser && currentUser.role === 'owner');
+  const roleLabels = { owner: 'Owner', staff: 'Staff', front_desk: 'Front desk' };
+  const statusLabels = { active: 'Active', invited: 'Invited', suspended: 'Suspended' };
+
+  const refreshTeam = async () => {
+    const result = await window.VelaLive.listStaff();
+    const staffList = (result.staff || []).map(member => ({
+      id: member.id,
+      name: member.name,
+      email: member.email,
+      phone: member.phone || '',
+      role: member.role,
+      status: member.status,
+      lastLoginAt: member.lastLoginAt
+    }));
+    save({ staffList });
+    renderPage();
+    refreshNotifications();
+  };
+
+  async function openAddStaffDialog() {
+    const values = await appDialog({
+      title: 'Add a staff member',
+      message: 'Create a workspace login for someone on your team. They sign in with a one-time code.',
+      confirmLabel: 'Add staff',
+      cancelLabel: 'Cancel',
+      fields: [
+        { name: 'name', label: 'Full name', placeholder: 'e.g. Ada Obi', required: true, maxLength: 120, autocomplete: 'name' },
+        { name: 'email', label: 'Email address', type: 'email', placeholder: 'ada@example.com', required: true, maxLength: 320, autocomplete: 'email' },
+        { name: 'phone', label: 'Phone number (optional)', type: 'tel', placeholder: '0801 234 5678', maxLength: 32, autocomplete: 'tel' },
+        {
+          name: 'role',
+          label: 'Role',
+          type: 'select',
+          options: [
+            { value: 'staff', label: 'Staff — bookings and inbox' },
+            { value: 'front_desk', label: 'Front desk — bookings and inbox' }
+          ]
+        }
+      ],
+      validate: input => {
+        if (!input.name || input.name.trim().length < 2) return 'Enter the staff member\'s full name.';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(input.email || '').trim())) return 'Enter a valid email address.';
+        return null;
+      }
+    });
+    if (!values) return;
+
+    try {
+      const result = await window.VelaLive.inviteStaff({
+        name: String(values.name || '').trim(),
+        email: String(values.email || '').trim(),
+        role: values.role || 'staff',
+        phone: String(values.phone || '').trim() || undefined
+      });
+      await refreshTeam();
+      const code = result && result.devCode ? ` Invitation code: ${result.devCode}.` : '';
+      await appAlert(`${(result && result.message) || 'Invitation created.'}${code}`, {
+        title: 'Staff member added',
+        confirmLabel: 'Done'
+      });
+    } catch (error) {
+      await appAlert(liveError(error), { title: 'Could not add staff', confirmLabel: 'Close' });
+    }
+  }
+
+  const heroBar = el('div', '', 'page-hero-header');
+  heroBar.innerHTML = `
+    <div class="page-hero-main">
+      <div class="page-hero-title-group">
+        <div class="page-hero-title-row">
+          <h1 class="page-hero-title">Staff</h1>
+        </div>
+        <div class="page-hero-subtitle">
+          Shop staff, their roles, and the access each person has
+        </div>
+      </div>
+      ${isOwner ? '<div class="page-hero-actions"><button type="button" class="page-hero-btn-primary" id="addStaffBtn">+ Add staff</button></div>' : ''}
+    </div>
+  `;
+  container.append(heroBar);
+  const addStaffButton = heroBar.querySelector('#addStaffBtn');
+  if (addStaffButton) addStaffButton.onclick = openAddStaffDialog;
+
+  const tableCard = el('div', '', 'staff-table-card');
+
+  const head = el('div', '', 'staff-table-head');
+  const activeCount = members.filter(member => member.status === 'active').length;
+  head.innerHTML = `
+    <div>
+      <h2>Shop staff</h2>
+      <p>Owners have full access. Staff and front desk can manage bookings and the inbox.</p>
+    </div>
+    <span class="staff-table-count">${activeCount} active · ${members.length} total</span>
+  `;
+  tableCard.append(head);
+
+  if (!members.length) {
+    const empty = el('div', '', 'staff-empty');
+    empty.innerHTML = `
+      <div class="staff-empty-title">No staff yet</div>
+      <p>Add your first staff member to give them their own login and keep the owner account private.</p>
+    `;
+    if (isOwner) {
+      const emptyButton = el('button', 'Add staff', 'page-hero-btn-primary');
+      emptyButton.type = 'button';
+      emptyButton.onclick = openAddStaffDialog;
+      empty.append(emptyButton);
+    }
+    tableCard.append(empty);
+  } else {
+    const wrap = el('div', '', 'staff-table-wrap');
+    wrap.innerHTML = `
+      <table class="staff-table">
+        <thead>
+          <tr>
+            <th>Team member</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Last sign-in</th>
+            <th class="staff-actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${members.map(member => {
+            const initial = (member.name || '?').trim().charAt(0).toUpperCase();
+            const canManage = isOwner && member.role !== 'owner';
+            const status = member.status || 'active';
+            const statusLabel = statusLabels[status] || status;
+            const lastSeen = member.lastLoginAt
+              ? new Date(member.lastLoginAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+              : 'Never';
+            const isSelf = currentUser && currentUser.id === member.id;
+            return `
+              <tr data-staff-row="${escapeHtml(member.id)}">
+                <td>
+                  <div class="staff-person">
+                    <div class="staff-avatar">${escapeHtml(initial)}</div>
+                    <div class="staff-person-copy">
+                      <div class="staff-name">${escapeHtml(member.name)}${isSelf ? ' <span class="staff-you">(you)</span>' : ''}</div>
+                      <div class="staff-email">${escapeHtml(member.email)}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  ${canManage ? `
+                    <select class="staff-role-select" data-staff-role="${escapeHtml(member.id)}" aria-label="Role for ${escapeHtml(member.name)}">
+                      <option value="staff" ${member.role === 'staff' ? 'selected' : ''}>Staff</option>
+                      <option value="front_desk" ${member.role === 'front_desk' ? 'selected' : ''}>Front desk</option>
+                    </select>
+                  ` : `<span class="staff-role-label">${escapeHtml(roleLabels[member.role] || member.role)}</span>`}
+                </td>
+                <td><span class="staff-status ${escapeHtml(status)}"><span class="staff-status-dot"></span>${escapeHtml(statusLabel)}</span></td>
+                <td><span class="staff-last-seen">${escapeHtml(lastSeen)}</span></td>
+                <td>
+                  <div class="staff-actions">
+                    ${canManage && status === 'active' ? `<button type="button" class="staff-action-btn" data-suspend-staff="${escapeHtml(member.id)}" data-staff-name="${escapeHtml(member.name)}">Suspend</button>` : ''}
+                    ${canManage && status === 'suspended' ? `<button type="button" class="staff-action-btn" data-reactivate-staff="${escapeHtml(member.id)}" data-staff-name="${escapeHtml(member.name)}">Reactivate</button>` : ''}
+                    ${canManage ? `<button type="button" class="staff-action-btn danger" data-remove-staff="${escapeHtml(member.id)}" data-staff-name="${escapeHtml(member.name)}">${status === 'invited' ? 'Revoke invite' : 'Revoke access'}</button>` : '<span class="staff-actions-none">—</span>'}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+    tableCard.append(wrap);
+
+    members.forEach(member => {
+      const row = tableCard.querySelector(`[data-staff-row="${member.id}"]`);
+      if (!row) return;
+
+      const roleSelect = row.querySelector('[data-staff-role]');
+      if (roleSelect) {
+        roleSelect.onchange = async () => {
+          roleSelect.disabled = true;
+          try {
+            await window.VelaLive.updateStaff(member.id, { role: roleSelect.value });
+            notify(`${member.name}'s role updated.`);
+            await refreshTeam();
+          } catch (error) {
+            notify(liveError(error));
+            roleSelect.value = member.role;
+            roleSelect.disabled = false;
+          }
+        };
+      }
+
+      const suspendButton = row.querySelector('[data-suspend-staff]');
+      if (suspendButton) {
+        suspendButton.onclick = async () => {
+          const confirmed = await appConfirm(`${member.name} will be signed out of every device and cannot sign in again until you reactivate them.`, {
+            title: `Suspend ${member.name}?`,
+            confirmLabel: 'Suspend access',
+            destructive: true
+          });
+          if (!confirmed) return;
+          suspendButton.disabled = true;
+          try {
+            await window.VelaLive.updateStaff(member.id, { status: 'suspended' });
+            notify(`${member.name} was suspended.`);
+            await refreshTeam();
+          } catch (error) {
+            notify(liveError(error));
+            suspendButton.disabled = false;
+          }
+        };
+      }
+
+      const reactivateButton = row.querySelector('[data-reactivate-staff]');
+      if (reactivateButton) {
+        reactivateButton.onclick = async () => {
+          reactivateButton.disabled = true;
+          try {
+            await window.VelaLive.updateStaff(member.id, { status: 'active' });
+            notify(`${member.name} can sign in again.`);
+            await refreshTeam();
+          } catch (error) {
+            notify(liveError(error));
+            reactivateButton.disabled = false;
+          }
+        };
+      }
+
+      const removeButton = row.querySelector('[data-remove-staff]');
+      if (removeButton) {
+        removeButton.onclick = async () => {
+          const invited = member.status === 'invited';
+          const confirmed = await appConfirm(invited
+            ? `${member.name}'s invitation will be cancelled and the code will stop working.`
+            : `${member.name} will be signed out immediately and lose access to this workspace. Their bookings and history stay intact.`, {
+            title: invited ? `Revoke ${member.name}'s invite?` : `Revoke ${member.name}'s access?`,
+            confirmLabel: invited ? 'Revoke invite' : 'Revoke access',
+            destructive: true
+          });
+          if (!confirmed) return;
+          removeButton.disabled = true;
+          try {
+            await window.VelaLive.removeStaff(member.id);
+            notify(invited ? `${member.name}'s invitation was revoked.` : `${member.name} no longer has access.`);
+            await refreshTeam();
+          } catch (error) {
+            notify(liveError(error));
+            removeButton.disabled = false;
+          }
+        };
+      }
+    });
+  }
+
+  container.append(tableCard);
   return container;
 }
 
@@ -3159,7 +4374,7 @@ function renderSettings() {
           <h1 class="page-hero-title">Settings</h1>
         </div>
         <div class="page-hero-subtitle">
-          Business profile, connected channels, and booking policies
+          Connected channels, sales intelligence, and booking policies
         </div>
       </div>
     </div>
@@ -3258,51 +4473,6 @@ function renderSettings() {
   `;
   container.append(spCard);
 
-  // General Settings Form
-  const form = el('form', '', 'workspace-form');
-  form.style.marginTop = '24px';
-  form.innerHTML = `
-    <h2 style="font-size:16px; font-weight:700; margin:0 0 4px;">General Business Profile</h2>
-    <label>Business Name
-      <input type="text" name="name" value="${workspace.name}" required>
-    </label>
-    <label>Business Trade
-      <select name="trade">
-        <option value="barber" ${workspace.trade === 'barber' ? 'selected' : ''}>Barber & Grooming Studio</option>
-        <option value="photographer" ${workspace.trade === 'photographer' ? 'selected' : ''}>Photography & Production Studio</option>
-      </select>
-    </label>
-    <label>Studio Location
-      <input type="text" name="location" value="${workspace.location}" required>
-    </label>
-    <label>Default AI Response Mode
-      <select name="inboxMode">
-        <option value="draft" ${workspace.inboxMode === 'draft' ? 'selected' : ''}>Draft for me (I approve every message)</option>
-        <option value="routine" ${workspace.inboxMode === 'routine' ? 'selected' : ''}>Reply to routine enquiries automatically</option>
-        <option value="manual" ${workspace.inboxMode === 'manual' ? 'selected' : ''}>I'll handle this (manual only)</option>
-      </select>
-    </label>
-    <button type="submit" class="btn-approve">Save settings</button>
-  `;
-  form.onsubmit = e => {
-    e.preventDefault();
-    const fd = new FormData(form);
-    const newTrade = fd.get('trade');
-    const tradeChanged = newTrade !== workspace.trade;
-    save({
-      name: fd.get('name').trim(),
-      trade: newTrade,
-      location: fd.get('location').trim(),
-      inboxMode: fd.get('inboxMode')
-    });
-    if (tradeChanged) {
-      workspace.salesProfile = newTrade === 'photographer' ? { ...defaultSalesProfilePhotographer } : { ...defaultSalesProfileBarber };
-      save({ salesProfile: workspace.salesProfile });
-    }
-    notify('Settings saved.');
-    renderPage();
-  };
-  container.append(form);
 
   return container;
 }
@@ -3319,6 +4489,8 @@ const sections = {
   website: 'Website',
   gallery: 'Gallery',
   settings: 'Settings',
+  business: 'Business information',
+  staff: 'Staff',
   apps: 'Connected apps'
 };
 
@@ -3356,12 +4528,174 @@ function renderPage() {
   else if (view === 'clients') page.append(renderClients());
   else if (view === 'money') page.append(renderMoney());
   else if (view === 'settings') page.append(renderSettings());
+  else if (view === 'business') page.append(renderBusinessInfo());
+  else if (view === 'staff') page.append(renderStaff());
   else if (view === 'apps') page.append(renderConnectedApps(params));
 }
 
 // -------------------------------------------------------------
 // SALES INTELLIGENCE & DEMAND GENERATION ENGINE
 // -------------------------------------------------------------
+
+function agentReplyFor(text) {
+  const lower = text.toLowerCase();
+  const pending = (workspace.conversations || []).filter(conv => conv.status === 'pending');
+  const unread = (workspace.conversations || []).reduce((sum, conv) => sum + (conv.unreadCount || 0), 0);
+
+  if (lower.includes('inbox') || lower.includes('message') || lower.includes('reply')) {
+    if (!pending.length) return 'Your inbox is clear — no conversations are waiting for a reply.';
+    const names = pending.slice(0, 3).map(conv => conv.sender).join(', ');
+    return `You have ${pending.length} conversation${pending.length === 1 ? '' : 's'} waiting for a reply${unread ? ` and ${unread} unread message${unread === 1 ? '' : 's'}` : ''}: ${names}. Open Inbox → Needs Reply to answer them.`;
+  }
+
+  if (lower.includes('booking') || lower.includes('schedule') || lower.includes('agenda')) {
+    const upcoming = (workspace.bookingsList || []).slice(0, 3);
+    if (!upcoming.length) return 'There are no bookings in the next 30 days yet.';
+    return `Your next bookings are ${upcoming.map(booking => `${booking.clientName} — ${booking.serviceName} (${booking.dateSlot})`).join('; ')}.`;
+  }
+
+  if (lower.includes('money') || lower.includes('revenue') || lower.includes('invoice') || lower.includes('paid')) {
+    const invoices = (workspace.invoicesList || []).filter(invoice => invoice.status !== 'Void');
+    const total = invoices.reduce((sum, invoice) => sum + invoice.total, 0);
+    const paid = invoices.reduce((sum, invoice) => sum + invoice.paid, 0);
+    const outstanding = invoices.reduce((sum, invoice) => sum + invoice.balance, 0);
+    return `You have invoiced ₦${total.toLocaleString()}, collected ₦${paid.toLocaleString()}, and ₦${outstanding.toLocaleString()} is still outstanding across ${invoices.length} invoice${invoices.length === 1 ? '' : 's'}.`;
+  }
+
+  if (lower.includes('service') || lower.includes('price') || lower.includes('catalogue')) {
+    const active = (workspace.servicesList || []).filter(service => service.status === 'active');
+    if (!active.length) return 'You have no active services yet. Add one from the Services screen.';
+    return `Your active services are ${active.map(service => `${service.name} (₦${service.price.toLocaleString()})`).join(', ')}.`;
+  }
+
+  if (lower.includes('focus') || lower.includes('today') || lower.includes('priorit')) {
+    const next = (workspace.bookingsList || [])[0];
+    const parts = [];
+    if (pending.length) parts.push(`reply to ${pending.length} waiting conversation${pending.length === 1 ? '' : 's'}`);
+    if (next) parts.push(`prepare for ${next.clientName} at ${next.dateSlot}`);
+    return parts.length
+      ? `Today, ${parts.join(' and then ')}.`
+      : 'Your inbox is clear and there are no upcoming bookings, so it is a good time to add services or publish website updates.';
+  }
+
+  return 'I can see your live workspace. Ask me about bookings, services, money, or your inbox and I will pull the current numbers.';
+}
+
+async function openAgentChat(text) {
+  if (!window.VelaLive || !window.VelaLive.createConversation || !window.VelaLive.sendMessage) {
+    notify('The agent is unavailable right now.');
+    return;
+  }
+
+  page.hidden = true;
+  byId('homeView').style.display = 'none';
+  byId('chatView').style.display = 'flex';
+  byId('chatTaskTitle').innerText = 'Vela Assistant';
+  const container = byId('chatContainer');
+  container.innerHTML = '<div style="color:#777;font-size:13px;padding:8px 0;">Saving your message…</div>';
+
+  try {
+    let conversationId = workspace.agentConversationId;
+    if (!conversationId) {
+      const created = await window.VelaLive.createConversation({
+        channel: 'agent',
+        contactName: 'Vela Assistant',
+        message: text
+      });
+      conversationId = created.conversation.id;
+      workspace.agentConversationId = conversationId;
+      workspace.conversations = [created.conversation].concat(workspace.conversations || []);
+    } else {
+      await window.VelaLive.sendMessage(conversationId, text, 'merchant');
+    }
+
+    const reply = agentReplyFor(text);
+    await window.VelaLive.sendMessage(conversationId, reply, 'agent');
+    const data = await window.VelaLive.getConversation(conversationId);
+    renderAgentChat(data.conversation);
+    updateAgentConversationSummary(data.conversation);
+  } catch (error) {
+    notify(liveError(error));
+    startFreshTask();
+  }
+}
+
+function updateAgentConversationSummary(conversation) {
+  const conversations = workspace.conversations || [];
+  const existing = conversations.find(item => item.id === conversation.id);
+  const last = conversation.messages && conversation.messages[conversation.messages.length - 1];
+  const summary = {
+    id: conversation.id,
+    channel: 'agent',
+    sender: conversation.contactName,
+    status: conversation.status,
+    unreadCount: conversation.unreadCount || 0,
+    lastMessageAt: conversation.lastMessageAt,
+    time: 'Just now',
+    message: last ? last.body : '',
+    lastDirection: last ? last.direction : 'outbound'
+  };
+  if (existing) Object.assign(existing, summary);
+  else conversations.unshift(summary);
+  workspace.conversations = conversations;
+  save({ conversations, agentConversationId: conversation.id });
+  updatePendingBadges();
+}
+
+function renderAgentChat(conversation) {
+  const container = byId('chatContainer');
+  if (!container) return;
+  container.innerHTML = '';
+
+  for (const message of conversation.messages || []) {
+    const block = el('div', '', 'msg-block');
+    const time = formatChatTime(message.createdAt);
+    if (message.author === 'merchant') {
+      block.innerHTML = `
+        <div class="msg-sender-line"><div class="user-avatar">U</div><span>You · ${time}</span></div>
+        <div class="msg-bubble user-msg">${escapeHtml(message.body)}</div>
+      `;
+    } else {
+      block.innerHTML = `
+        <div class="msg-sender-line"><span class="ai-badge">AI</span><span>Vela · ${time}</span></div>
+        <div class="msg-bubble">${escapeHtml(message.body)}</div>
+      `;
+    }
+    container.append(block);
+  }
+
+  const scrollArea = document.querySelector('.chat-scroll-area');
+  if (scrollArea) scrollArea.scrollTop = scrollArea.scrollHeight;
+}
+
+// The inline dashboard script owns the composer listeners; override the global
+// resolver so recognised commands still route to their workflows and everything
+// else becomes a stored agent conversation.
+window.handleUserInput = function handleUserInput(text) {
+  const lower = text.toLowerCase();
+  const destination = ['settings', 'business', 'staff', 'bookings', 'clients', 'website', 'gallery', 'money', 'services', 'inbox', 'apps'].find(name => lower === name || lower === 'open ' + name || lower === 'show ' + name);
+  if (destination) { location.hash = destination; return; }
+  if (!lower.includes('quote') && (lower.includes('deposit') || lower.includes('invoice'))) {
+    location.hash = 'money';
+    return;
+  }
+  if (lower.includes('customer') || lower.includes('find me') || lower.includes('campaign') || lower.includes('find')) {
+    window.runFindCustomersFlow();
+  } else if (lower.includes('fill') || lower.includes('slot')) {
+    window.runWorkflow('fill_slots');
+  } else if (lower.includes('quote') || lower.includes('amaka')) {
+    window.runWorkflow('wedding_quote');
+  } else if (lower.includes('friday') || lower.includes('shoot')) {
+    window.runWorkflow('friday_shoot');
+  } else if (lower.includes('walk-in') || lower.includes('walk in')) {
+    window.runWorkflow('walk_in');
+  } else {
+    void openAgentChat(text);
+  }
+};
+
+window.openAgentChat = openAgentChat;
+
 
 function enterAgent() {
   originatingScreen = 'agent';
@@ -6854,12 +8188,29 @@ function submitInlineReplaceKey(appId) {
 }
 
 function showSecretRotationModal(appId) {
-  alert(`Signing Secret Rotation Instructions for ${appId.toUpperCase()}:\n\n1. In your ${appId} dashboard, generate a secondary signing secret.\n2. In Vela Manage, enter the secondary secret.\n3. Vela will accept events signed with either secret during the rotation window.\n4. Deactivate the old secret in your provider dashboard once verified.`);
+  appAlert(`1. In your ${appId} dashboard, generate a secondary signing secret.\n2. In Vela Manage, enter the secondary secret.\n3. Vela accepts events signed with either secret during the rotation window.\n4. Deactivate the old secret in your provider dashboard once verified.`, {
+    title: 'Signing secret rotation',
+    confirmLabel: 'Got it'
+  });
 }
 
-function switchCalendarStaffPrompt(appId) {
-  const choice = prompt('Assign calendar to:\n1 - Dele (Chair 1)\n2 - Segun (Chair 2)', '1');
-  const staff = (choice === '2') ? 'Segun (Chair 2)' : 'Dele (Chair 1)';
+async function switchCalendarStaffPrompt(appId) {
+  const values = await appDialog({
+    title: 'Assign this calendar',
+    message: 'Choose which staff member owns the synced calendar.',
+    confirmLabel: 'Assign calendar',
+    fields: [{
+      name: 'assignedStaff',
+      label: 'Calendar owner',
+      type: 'select',
+      options: [
+        { value: 'Dele (Chair 1)', label: 'Dele (Chair 1)' },
+        { value: 'Segun (Chair 2)', label: 'Segun (Chair 2)' }
+      ]
+    }]
+  });
+  if (!values) return;
+  const staff = values.assignedStaff || 'Dele (Chair 1)';
   const apps = getAppsState();
   if (apps[appId]) {
     if (!apps[appId].config) apps[appId].config = {};
@@ -6913,10 +8264,13 @@ function confirmDisconnectWithExplanation(appId) {
   const app = apps[appId];
   if (!app) return;
 
-  const msg = `Disconnect ${app.name}?\n\n• Future automated actions will stop.\n• Pending payments and scheduled bookings will still be honored.\n• Historical receipts, booking records and client profiles remain untouched.\n\nDo you wish to disconnect ${app.name}?`;
-  if (confirm(msg)) {
-    disconnectAppPrompt(appId);
-  }
+  appConfirm(`• Future automated actions will stop.\n• Pending payments and scheduled bookings will still be honored.\n• Historical receipts, booking records and client profiles remain untouched.`, {
+    title: `Disconnect ${app.name}?`,
+    confirmLabel: 'Disconnect app',
+    destructive: true
+  }).then(confirmed => {
+    if (confirmed) disconnectAppPrompt(appId);
+  });
 }
 
 function returnToAgentTask(returnTask) {
@@ -7265,6 +8619,9 @@ window.restoreDemoAccount = function() {
 // Initial bootstrap
 updatePendingBadges();
 renderPage();
+if (window.VelaLive && window.VelaLive.error) {
+  notify(liveError(window.VelaLive.error));
+}
 
 
 

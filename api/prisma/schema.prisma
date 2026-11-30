@@ -33,6 +33,15 @@ enum MerchantStatus {
   closed
 }
 
+// Durable outbox rows move cross-module work (store provisioning) off the
+// request path without a broker. The unique key makes delivery idempotent.
+enum OutboxStatus {
+  pending
+  processing
+  processed
+  failed
+}
+
 enum OtpPurpose {
   verify_email
   login
@@ -50,6 +59,39 @@ enum HoldStatus {
   converted
   expired
   released
+}
+
+enum ConversationChannel {
+  whatsapp
+  email
+  instagram
+  tiktok
+  agent
+}
+
+enum ConversationStatus {
+  open
+  pending
+  closed
+}
+
+enum MessageDirection {
+  inbound
+  outbound
+}
+
+enum MessageAuthor {
+  customer
+  merchant
+  agent
+}
+
+enum MessageStatus {
+  received
+  queued
+  sent
+  delivered
+  failed
 }
 
 enum BookingStatus {
@@ -153,11 +195,13 @@ model Merchant {
   slotIntervalMinutes     Int            @default(15) @map("slot_interval_minutes")
   holdTtlMinutes          Int            @default(15) @map("hold_ttl_minutes")
   status                  MerchantStatus @default(onboarding)
+  provisionedAt           DateTime?      @map("provisioned_at") @db.Timestamptz(6)
   createdAt               DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt               DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt               DateTime?      @map("deleted_at") @db.Timestamptz(6)
 
   users                User[]
+  slugReservation      SlugReservation?
   services             Service[]
   portfolioItems       PortfolioItem[]
   auditLogs            AuditLog[]
@@ -174,8 +218,73 @@ model Merchant {
   invoices             Invoice[]
   jobs                 Job[]
   intakeTemplates      IntakeTemplate[]
+  conversations        Conversation[]
+  messages             Message[]
+  notifications        Notification[]
 
   @@map("merchants")
+}
+
+// The reference implementation keeps an unverified signup in a separate auth
+// store (a TempUser). In this monolith it is the same database but a different
+// table, so no merchant or user exists until /register/finalize commits.
+model SignupAttempt {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String    @unique @db.VarChar(320)
+  phone           String    @db.VarChar(16)
+  country         String    @db.Char(2)
+  name            String    @db.VarChar(120)
+  passwordHash    String    @map("password_hash") @db.VarChar(255)
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  storeName       String?   @map("store_name") @db.VarChar(120)
+  storeSlug       String?   @map("store_slug") @db.VarChar(63)
+  category        String?   @db.VarChar(32)
+  address         String?   @db.VarChar(200)
+  currency        String?   @db.Char(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  reservation SlugReservation?
+
+  @@index([expiresAt])
+  @@map("signup_attempts")
+}
+
+// The single claim on a public store URL for both pending signups and live
+// merchants. A unique row per slug is what stops two wizards racing for the
+// same name; the merchants.slug unique index remains the final backstop.
+model SlugReservation {
+  slug       String    @id @db.VarChar(63)
+  signupId   String?   @unique @map("signup_id") @db.Uuid
+  merchantId String?   @unique @map("merchant_id") @db.Uuid
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  signup   SignupAttempt? @relation(fields: [signupId], references: [id], onDelete: Cascade)
+  merchant Merchant?      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("slug_reservations")
+}
+
+// Transactional outbox. Producers write in the same transaction as the state
+// change; a worker retries delivery, so a publish can never be lost.
+model OutboxEvent {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  topic       String       @db.VarChar(64)
+  aggregateId String       @map("aggregate_id") @db.Uuid
+  payload     Json
+  status      OutboxStatus @default(pending)
+  attempts    Int          @default(0)
+  availableAt DateTime     @default(now()) @map("available_at") @db.Timestamptz(6)
+  processedAt DateTime?    @map("processed_at") @db.Timestamptz(6)
+  lastError   String?      @map("last_error") @db.VarChar(500)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([topic, aggregateId])
+  @@index([status, availableAt])
+  @@map("outbox_events")
 }
 
 model User {
@@ -202,6 +311,7 @@ model User {
   availabilityOverrides AvailabilityOverride[]   @relation("AvailabilityOverrideStaff")
   holds                 BookingHold[]           @relation("HoldStaff")
   bookings              Booking[]               @relation("BookingStaff")
+  notifications         Notification[]
 
   @@index([merchantId])
   @@index([email])
@@ -742,4 +852,74 @@ model LedgerEntry {
 
   @@index([merchantId, createdAt(sort: Desc)])
   @@map("ledger_entries")
+}
+
+// A channel thread. `unreadCount` is a cache of inbound messages the merchant
+// has not opened yet; it is only changed by the read endpoint and inbound
+// message creation.
+model Conversation {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId    String             @map("merchant_id") @db.Uuid
+  channel       ConversationChannel
+  contactName   String             @map("contact_name") @db.VarChar(120)
+  contactHandle String?            @map("contact_handle") @db.VarChar(120)
+  contactPhone  String?            @map("contact_phone") @db.VarChar(32)
+  contactEmail  String?            @map("contact_email") @db.VarChar(320)
+  subject       String?            @db.VarChar(200)
+  status        ConversationStatus @default(open)
+  unreadCount   Int                @default(0) @map("unread_count")
+  lastMessageAt DateTime           @default(now()) @map("last_message_at") @db.Timestamptz(6)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  merchant Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([merchantId, lastMessageAt(sort: Desc)])
+  @@index([merchantId, status])
+  @@map("conversations")
+}
+
+// Provider message ids are unique per merchant so a webhook replay cannot
+// append the same customer message twice. Null ids are allowed for messages
+// written by the dashboard.
+model Message {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId     String           @map("merchant_id") @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  direction      MessageDirection
+  author         MessageAuthor
+  body           String           @db.VarChar(4000)
+  status         MessageStatus    @default(received)
+  providerId     String?          @map("provider_id") @db.VarChar(200)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant     Merchant     @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([merchantId, providerId])
+  @@index([merchantId, conversationId, createdAt])
+  @@map("messages")
+}
+
+// In-app notifications for the merchant workspace. `user_id` is null for
+// merchant-wide notices (booking, payment) and set when the notice is aimed at
+// one teammate. Recipients are always scoped by merchant_id.
+model Notification {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  merchantId String    @map("merchant_id") @db.Uuid
+  userId     String?   @map("user_id") @db.Uuid
+  type       String    @db.VarChar(40)
+  title      String    @db.VarChar(140)
+  body       String?   @db.VarChar(500)
+  href       String?   @db.VarChar(300)
+  readAt     DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([merchantId, createdAt(sort: Desc)])
+  @@index([merchantId, readAt])
+  @@map("notifications")
 }

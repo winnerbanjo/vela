@@ -10,6 +10,8 @@ export type ErrorCode =
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'RATE_LIMITED'
+  | 'SIGNUP_INCOMPLETE'
+  | 'ACCOUNT_INACTIVE'
   | 'NOT_IMPLEMENTED'
   | 'INTERNAL_ERROR';
 
@@ -25,6 +27,8 @@ export interface Problem {
   readonly message: string;
   readonly requestId: string;
   readonly details?: readonly ProblemDetail[];
+  /** Client-actionable fields that do not fit the generic problem shape. */
+  readonly [key: string]: unknown;
 }
 
 /**
@@ -36,12 +40,18 @@ export class AppError extends Error {
   readonly code: ErrorCode;
   readonly expose: boolean;
   readonly details?: readonly ProblemDetail[];
+  readonly extra?: Readonly<Record<string, unknown>>;
 
   constructor(
     statusCode: number,
     code: ErrorCode,
     message: string,
-    options: { expose?: boolean; details?: readonly ProblemDetail[]; cause?: unknown } = {},
+    options: {
+      expose?: boolean;
+      details?: readonly ProblemDetail[];
+      extra?: Readonly<Record<string, unknown>>;
+      cause?: unknown;
+    } = {},
   ) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
     this.name = new.target.name;
@@ -50,6 +60,9 @@ export class AppError extends Error {
     this.expose = options.expose ?? statusCode < 500;
     if (options.details !== undefined) {
       this.details = options.details;
+    }
+    if (options.extra !== undefined) {
+      this.extra = options.extra;
     }
   }
 }
@@ -93,6 +106,25 @@ export class PayloadTooLargeError extends AppError {
 export class RateLimitedError extends AppError {
   constructor(message = 'Too many requests') {
     super(429, 'RATE_LIMITED', message);
+  }
+}
+
+/**
+ * A password matched an unfinished signup. The client resumes at `step`
+ * instead of creating a second account or being told the account is missing.
+ */
+export class SignupIncompleteError extends AppError {
+  constructor(step: string, email: string) {
+    super(409, 'SIGNUP_INCOMPLETE', 'This signup has not been completed yet', {
+      extra: { email, step },
+    });
+  }
+}
+
+/** The credential is correct but the account or its store cannot sign in. */
+export class AccountInactiveError extends AppError {
+  constructor(message = 'This account is not active. Contact support.') {
+    super(403, 'ACCOUNT_INACTIVE', message);
   }
 }
 
@@ -156,6 +188,7 @@ export function toProblem(error: unknown, requestId: string): Problem {
       code: error.code,
       message: error.expose ? error.message : 'An unexpected error occurred',
       requestId,
+      ...(error.expose && error.extra !== undefined ? error.extra : {}),
       ...(error.expose && error.details !== undefined ? { details: error.details } : {}),
     };
   }

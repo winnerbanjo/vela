@@ -3,6 +3,7 @@ import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { createAuthGuards } from '../../platform/auth.js';
 import { writeAudit } from '../../platform/audit.js';
+import { createNotification } from '../notifications/create.js';
 import type { AppConfig } from '../../platform/config.js';
 import {
   ConflictError,
@@ -533,6 +534,14 @@ export const paystackWebhookRoutes: FastifyPluginAsync<{ config: AppConfig }> = 
           entityId: payment.id,
           after: { reference: payment.reference, amountKobo: toSafeNumber(payment.amountKobo) },
           requestId: request.id,
+        });
+
+        await createNotification(tx, {
+          merchantId: payment.merchantId,
+          type: 'payment',
+          title: `Payment received · ${payment.reference}`,
+          body: `₦${(toSafeNumber(payment.amountKobo) / 100).toLocaleString('en-NG')} confirmed through ${typeof data.channel === 'string' ? data.channel : 'your gateway'}.`,
+          href: '/dashboard#money',
         });
       });
 

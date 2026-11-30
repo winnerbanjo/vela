@@ -472,6 +472,15 @@
       display: inline-block;
       margin-bottom: 8px;
     }
+
+    .sf-dialog-backdrop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(22,24,23,.46);z-index:300}
+    .sf-dialog-backdrop.open{display:flex}
+    .sf-dialog{width:100%;max-width:420px;background:#fff;border-radius:16px;padding:22px;box-shadow:0 24px 70px rgba(0,0,0,.25);animation:sf-dialog-in .16s ease-out}
+    @keyframes sf-dialog-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    .sf-dialog h3{font-size:17px;font-weight:700;margin:0 0 8px;letter-spacing:-.01em}
+    .sf-dialog p{font-size:13.5px;line-height:1.55;color:#555;margin:0 0 18px;white-space:pre-line}
+    .sf-dialog button{font:inherit;font-size:13px;font-weight:600;padding:10px 18px;border-radius:999px;border:none;background:#161817;color:#F7F6F0;cursor:pointer;float:right}
+    .sf-dialog button:hover{background:#282a29}
   </style>
 </head>
 <body>
@@ -918,6 +927,45 @@
       updateBookingSummaryUI();
     }
 
+
+    function storefrontDialog(message, options) {
+      const settings = options || {};
+      let root = document.getElementById('storefrontDialog');
+      if (!root) {
+        root = document.createElement('div');
+        root.id = 'storefrontDialog';
+        root.className = 'sf-dialog-backdrop';
+        document.body.appendChild(root);
+        root.addEventListener('click', function (event) {
+          if (event.target === root) root.classList.remove('open');
+        });
+      }
+      root.replaceChildren();
+      root.classList.add('open');
+
+      const card = document.createElement('div');
+      card.className = 'sf-dialog';
+      card.setAttribute('role', 'dialog');
+      card.setAttribute('aria-modal', 'true');
+
+      const title = document.createElement('h3');
+      title.textContent = settings.title || 'Heads up';
+      const body = document.createElement('p');
+      body.textContent = message;
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.textContent = settings.confirmLabel || 'Got it';
+      action.addEventListener('click', function () { root.classList.remove('open'); });
+
+      card.append(title, body, action);
+      root.append(card);
+      action.focus();
+
+      root.onkeydown = function (event) {
+        if (event.key === 'Escape') root.classList.remove('open');
+      };
+    }
+
     function submitBooking() {
       const name = document.getElementById('custName').value.trim();
       const phone = document.getElementById('custPhone').value.trim();
@@ -925,7 +973,7 @@
       const notes = document.getElementById('custNotes').value.trim();
 
       if (!name || !phone) {
-        alert('Please provide your name and WhatsApp phone number.');
+        storefrontDialog('Please add your name and a WhatsApp number so the studio can confirm your slot.', { title: 'Add your details' });
         return;
       }
 
@@ -999,7 +1047,7 @@
       const count = document.getElementById('quoteHeadcount').value.trim();
 
       if (!company || !contact || !email) {
-        alert('Please fill in company name, contact person, and email.');
+        storefrontDialog('Please fill in the company name, contact person, and email so we can address the quotation correctly.', { title: 'Complete the request' });
         return;
       }
 
@@ -1019,7 +1067,7 @@
       } catch(e) {}
 
       closeQuoteModal();
-      alert(`Thank you, ${contact}! Your quote request for ${company} has been received. Studio Teni via Vela will send the formal quotation to ${email} shortly.`);
+      storefrontDialog(`Thank you, ${contact}! Your request for ${company} has been received. Studio Teni will send the formal quotation to ${email} shortly.`, { title: 'Quote request received', confirmLabel: 'Done' });
     }
 
     // Initial setup
