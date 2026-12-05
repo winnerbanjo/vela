@@ -339,7 +339,12 @@ export const bookingApi = {
     notes?: string;
     receiptImage?: string;
   }) => {
-    return request<{ booking: Booking; paymentData: any }>('/bookings', {
+    return request<{
+      booking: Booking & { publicToken?: string };
+      paymentData?: any;
+      portalUrl?: string;
+      receiptUpload?: { status: 'uploaded' | 'failed' | 'pending' | 'not_provided'; error?: string };
+    }>('/bookings', {
       method: 'POST',
       body: JSON.stringify(data),
     });

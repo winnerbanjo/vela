@@ -78,6 +78,14 @@ export const PublicProvider: React.FC<PublicProviderProps> = ({ slug: propSlug }
   const [checkoutPaymentType, setCheckoutPaymentType] = useState<'bank_transfer' | 'pay_later'>('bank_transfer');
   const [submitting, setSubmitting] = useState(false);
   const [submitProgress, setSubmitProgress] = useState(0);
+  const [bookingSuccess, setBookingSuccess] = useState<{
+    reference: string;
+    portalUrl: string;
+    whatsappLink: string;
+    serviceName: string;
+    appointmentLabel: string;
+    receiptError?: string;
+  } | null>(null);
 
   const [checkoutData, setCheckoutData] = useState({
     customer: { name: '', email: '', phone: '' },
@@ -311,13 +319,25 @@ export const PublicProvider: React.FC<PublicProviderProps> = ({ slug: propSlug }
         `Hello ${data?.provider.businessName}! I've submitted a booking for ${selectedService.name} on ${format(selectedDate, 'MMMM d, yyyy')} at ${selectedTime}. Booking #${response.booking.bookingNumber}`
       );
       const whatsappLink = `https://wa.me/${data?.provider.phone?.replace(/\D/g, '')}?text=${whatsappMessage}`;
+      const portalUrl = response.portalUrl
+        || (response.booking.publicToken
+          ? `${window.location.origin}/bookings/${response.booking.publicToken}`
+          : `${window.location.origin}/`);
 
       setSubmitProgress(100);
       setTimeout(() => {
         setSubmitting(false);
         setSubmitProgress(0);
         setShowCheckout(false);
-        window.open(whatsappLink, '_blank');
+        setSelectedTime(null);
+        setBookingSuccess({
+          reference: response.booking.bookingNumber,
+          portalUrl,
+          whatsappLink,
+          serviceName: selectedService.name,
+          appointmentLabel: `${format(selectedDate, 'MMMM d, yyyy')} at ${selectedTime}`,
+          receiptError: response.receiptUpload?.status === 'failed' ? response.receiptUpload.error : undefined,
+        });
       }, 400);
     } catch (error: any) {
       setSubmitting(false);
@@ -1078,6 +1098,62 @@ export const PublicProvider: React.FC<PublicProviderProps> = ({ slug: propSlug }
               )}
             </Button>
 
+          </div>
+        </div>
+      )}
+
+      {bookingSuccess && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="booking-success-title"
+          className="fixed inset-0 z-[60] bg-black/45 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="bg-white w-full max-w-md rounded-2xl border border-zinc-200 p-6 shadow-xl space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 shrink-0 rounded-full bg-emerald-50 flex items-center justify-center">
+                <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+              </div>
+              <div className="flex-1">
+                <h2 id="booking-success-title" className="text-lg font-semibold text-zinc-900">Booking received</h2>
+                <p className="mt-1 text-sm text-zinc-600">Your request has been sent to {data?.provider.businessName}. Keep this reference for your records.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBookingSuccess(null)}
+                aria-label="Close booking confirmation"
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-2 text-sm">
+              <div className="flex justify-between gap-4"><span className="text-zinc-500">Reference</span><strong className="text-right text-zinc-900">{bookingSuccess.reference}</strong></div>
+              <div className="flex justify-between gap-4"><span className="text-zinc-500">Service</span><strong className="text-right text-zinc-900">{bookingSuccess.serviceName}</strong></div>
+              <div className="flex justify-between gap-4"><span className="text-zinc-500">Appointment</span><strong className="text-right text-zinc-900">{bookingSuccess.appointmentLabel}</strong></div>
+            </div>
+
+            {bookingSuccess.receiptError && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{bookingSuccess.receiptError}</p>
+            )}
+
+            <div className="space-y-2">
+              <a
+                href={bookingSuccess.portalUrl}
+                className="flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-3 text-sm font-semibold text-white hover:bg-zinc-800"
+              >
+                View booking details
+              </a>
+              <a
+                href={bookingSuccess.whatsappLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full items-center justify-center rounded-lg border border-zinc-200 bg-white px-4 py-3 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+              >
+                Message the business on WhatsApp
+              </a>
+            </div>
           </div>
         </div>
       )}
