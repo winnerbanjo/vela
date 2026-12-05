@@ -9,6 +9,15 @@ export interface TenantConfig {
   isMainSite: boolean;
 }
 
+const getPublicSiteOrigin = (): string => {
+  const configuredOrigin = import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined;
+  if (configuredOrigin) return configuredOrigin.replace(/\/$/, '');
+  if (typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    return window.location.origin;
+  }
+  return 'https://myvela.ng';
+};
+
 /**
  * Gets the subdomain slug from the current hostname
  * 100% safe routing logic - extracts subdomain cleanly on production Vercel
@@ -104,13 +113,5 @@ export const isTenantSubdomain = (): boolean => {
  */
 export const getStorefrontUrl = (slug?: string | null): string => {
   const merchantSlug = slug || 'the-modern-barber';
-  if (typeof window === 'undefined') return `/p/${merchantSlug}`;
-  
-  const host = window.location.hostname;
-  const protocol = window.location.protocol;
-
-  if (host.includes('nilebooking.co')) {
-    return `${protocol}//${merchantSlug}.nilebooking.co`;
-  }
-  return `/p/${merchantSlug}`;
+  return `${getPublicSiteOrigin()}/p/${merchantSlug}`;
 };

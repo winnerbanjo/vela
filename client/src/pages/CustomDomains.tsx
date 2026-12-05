@@ -305,12 +305,12 @@ export const CustomDomains: React.FC = () => {
           <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
             <LinkIcon className="w-4 h-4 text-zinc-700" />
             <h2 className="text-base font-semibold text-zinc-900 tracking-tight">
-              Instant Merchant Subdomain
+              Your Vela Booking Page
             </h2>
           </div>
 
           <div className="space-y-3">
-            <Label className="text-xs font-medium text-zinc-700 block">Subdomain Address</Label>
+            <Label className="text-xs font-medium text-zinc-700 block">Booking page address</Label>
             <div className="flex items-center">
               <Input
                 type="text"
@@ -320,11 +320,11 @@ export const CustomDomains: React.FC = () => {
                 className="flex-1 h-9 rounded-l-lg rounded-r-none border-zinc-300 text-xs"
               />
               <span className="h-9 px-3 bg-zinc-100 border border-l-0 border-zinc-300 rounded-r-lg text-xs text-zinc-600 font-mono flex items-center">
-                .nilebooking.co
+                myvela.ng/p/
               </span>
             </div>
             <p className="text-[11px] text-zinc-400 font-normal">
-              Your default store address: <span className="font-mono text-zinc-700">{subdomain || defaultSubdomain}.nilebooking.co</span>
+              Your booking page: <span className="font-mono text-zinc-700">myvela.ng/p/{subdomain || defaultSubdomain}</span>
             </p>
 
             <Button
@@ -332,7 +332,7 @@ export const CustomDomains: React.FC = () => {
               disabled={loading || !subdomain || subdomain === user?.slug}
               className="bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg h-9 px-4 text-xs font-medium shadow-sm"
             >
-              {loading ? 'Saving...' : 'Update Subdomain'}
+              {loading ? 'Saving...' : 'Update Booking Link'}
             </Button>
           </div>
         </div>
@@ -459,7 +459,7 @@ export const CustomDomains: React.FC = () => {
                 </div>
                 <p className="text-zinc-500 font-normal">Add these DNS records at your domain registrar (Namecheap/GoDaddy):</p>
                 <div className="bg-white border border-zinc-200 p-2.5 rounded font-mono text-[11px] space-y-1">
-                  <div>CNAME Record: www &rarr; nilebooking.co</div>
+                  <div>CNAME Record: www &rarr; cname.vercel-dns.com</div>
                   <div>A Record: @ &rarr; 76.76.21.21</div>
                 </div>
               </div>

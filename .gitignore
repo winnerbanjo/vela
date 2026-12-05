@@ -10,4 +10,7 @@ verify_*.png
 *.log
 .env
 .env.local
+.vercel/
 
+.vercel
+.env*

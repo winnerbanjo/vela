@@ -3,6 +3,7 @@ import { Download, Loader2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useAuth } from '../../contexts/AuthContext';
 import { VelaLogo } from '../ui/VelaLogo';
+import { getStorefrontUrl } from '../../lib/subdomain';
 import * as html2canvas from 'html2canvas';
 
 // Hard-fix: Ensure html2canvas is globally available
@@ -34,7 +35,7 @@ export const ShareCard: React.FC<ShareCardProps> = ({ industry = 'barber' }) => 
 
   const businessName = user?.businessName || 'Your Business';
   const businessSlug = user?.slug || 'yourbusiness';
-  const businessUrl = `${businessSlug}.nilebooking.co`;
+  const businessUrl = getStorefrontUrl(businessSlug).replace(/^https?:\/\//, '');
   const instagramHandle = user?.socialHandles?.instagram || '@yourbusiness';
   const twitterHandle = user?.socialHandles?.twitter || '@yourbusiness';
 
@@ -63,7 +64,7 @@ export const ShareCard: React.FC<ShareCardProps> = ({ industry = 'barber' }) => 
 
         console.log('Canvas created successfully, generating download...');
         const link = document.createElement('a');
-        link.download = `nile-booking-flyer-${businessSlug}.png`;
+        link.download = `vela-booking-flyer-${businessSlug}.png`;
         link.href = canvas.toDataURL('image/png', 1.0);
         document.body.appendChild(link);
         link.click();

@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { authApi, serviceApi } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
-import { NileLogo } from '../components/ui/NileLogo';
+import { VelaLogo } from '../components/ui/VelaLogo';
+import { getStorefrontUrl } from '../lib/subdomain';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -152,10 +153,10 @@ export const VerifyOtp: React.FC = () => {
   };
 
   // --- WEBSITE PHASE HANDLERS ---
-  const websiteUrl = verifiedUser ? `${verifiedUser.slug}.nilebooking.co` : '';
+  const websiteUrl = verifiedUser ? getStorefrontUrl(verifiedUser.slug) : '';
 
   const handleCopyUrl = () => {
-    navigator.clipboard.writeText(`https://${websiteUrl}`);
+    navigator.clipboard.writeText(websiteUrl);
     setUrlCopied(true);
     setTimeout(() => setUrlCopied(false), 2000);
   };
@@ -223,7 +224,7 @@ export const VerifyOtp: React.FC = () => {
     return (
       <div className="min-h-screen bg-gray-50/50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 text-zinc-900">
         <div className="sm:mx-auto sm:w-full sm:max-w-md text-center space-y-4">
-          <div className="flex justify-center"><NileLogo size="lg" /></div>
+          <div className="flex justify-center"><VelaLogo size="lg" /></div>
           <h2 className="text-2xl font-bold tracking-tight text-zinc-900">Verify Your Email</h2>
           <p className="text-xs text-zinc-500 font-normal max-w-xs mx-auto">
             Enter the 6-digit verification code we sent to your email
@@ -349,7 +350,7 @@ export const VerifyOtp: React.FC = () => {
                   {urlCopied ? 'Copied!' : 'Copy Link'}
                 </button>
                 <a
-                  href={`https://${websiteUrl}`}
+                  href={websiteUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium border border-zinc-200 bg-white hover:bg-zinc-50 rounded-xl transition-colors"
@@ -594,7 +595,7 @@ export const VerifyOtp: React.FC = () => {
               <ArrowRight className="w-4 h-4" />
             </Button>
             <a
-              href={`https://${websiteUrl}`}
+              href={websiteUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-medium text-zinc-600 border border-zinc-200 bg-white hover:bg-zinc-50 rounded-xl transition-colors"

@@ -11,7 +11,7 @@ import { AdminLayout } from './components/admin/AdminLayout';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { VerifyOtp } from './pages/VerifyOtp';
-import { Dashboard } from './pages/Dashboard';
+import { DashboardOverview as Dashboard } from './pages/DashboardOverview';
 import { PublicProvider } from './pages/PublicProvider';
 import { Checkout } from './pages/Checkout';
 

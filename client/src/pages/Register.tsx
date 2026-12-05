@@ -321,7 +321,7 @@ export const Register: React.FC = () => {
                       required
                     />
                     <span className="inline-flex items-center px-3 rounded-r-lg border border-l-0 border-zinc-300 bg-zinc-50 text-zinc-500 sm:text-xs">
-                      .nilebooking.co
+                      myvela.ng/p/
                     </span>
                   </div>
                   <p className="text-[10px] text-zinc-500 mt-1">This is where clients will go to book you.</p>
