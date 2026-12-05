@@ -146,7 +146,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
         <div className="p-4 border-t border-white/5 space-y-2">
           <div className="px-3 py-2.5 bg-white/5 rounded-lg border border-white/5 flex items-center justify-between">
             <div className="flex flex-col min-w-0">
-              <span className="text-xs font-medium text-white truncate">{user?.email || 'admin@nile.ng'}</span>
+              <span className="text-xs font-medium text-white truncate">{user?.email || 'Vela Admin'}</span>
               <span className="text-[10px] text-zinc-500 font-medium">Super Admin</span>
             </div>
           </div>

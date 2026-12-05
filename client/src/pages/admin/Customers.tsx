@@ -37,7 +37,7 @@ export const Customers: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-black tracking-tight text-gray-900">Customer Directory</h2>
-          <p className="text-sm text-gray-500 mt-1">Manage and audit client accounts across the Nile ecosystem.</p>
+          <p className="text-sm text-gray-500 mt-1">Manage and audit client accounts across the Vela platform.</p>
         </div>
       </div>
 

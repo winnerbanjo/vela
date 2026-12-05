@@ -49,7 +49,7 @@ export const AdminDashboard: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl font-black tracking-tight text-gray-900">Platform Overview</h2>
-          <p className="text-sm text-gray-500 mt-1">Live metrics across the Nile Booking ecosystem.</p>
+          <p className="text-sm text-gray-500 mt-1">Live metrics across the Vela platform.</p>
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NileLogo } from '../../components/ui/NileLogo';
+import { VelaLogo } from '../../components/ui/VelaLogo';
 import { authApi } from '../../lib/api';
 import { Loader2, AlertCircle } from 'lucide-react';
 
@@ -28,11 +28,11 @@ export const AdminLogin: React.FC = () => {
       <div className="bg-white/10 backdrop-blur-2xl border border-white/10 rounded-[24px] shadow-[0_0_50px_rgba(0,0,0,0.5)] p-8 md:p-12 max-w-md w-full">
         {/* Branding */}
         <div className="flex justify-center mb-8">
-          <NileLogo size="lg" className="text-white" />
+          <VelaLogo size="lg" variant="light" />
         </div>
 
         <div className="text-center mb-8">
-          <h2 className="text-xl font-bold text-white tracking-tight">Admin Portal</h2>
+          <h2 className="text-xl font-bold text-white tracking-tight">Vela Admin</h2>
           <p className="text-sm text-gray-400 mt-1">Enter your platform master key to proceed.</p>
         </div>
 
