@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { bookingApi } from '../lib/api';
 import { queryKeys } from '../lib/queryClient';
@@ -15,10 +16,16 @@ import { getStorefrontUrl } from '../lib/subdomain';
 export const Bookings: React.FC = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [statusFilter, setStatusFilter] = useState<string>(() => searchParams.get('status') || 'all');
   const [page, setPage] = useState(1);
   const [selectedReceipt, setSelectedReceipt] = useState<Booking | null>(null);
   const [processingReceipt, setProcessingReceipt] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStatusFilter(searchParams.get('status') || 'all');
+    setPage(1);
+  }, [searchParams]);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.merchant.bookings({ status: statusFilter !== 'all' ? statusFilter : undefined, page, limit: 20 }),
@@ -87,8 +94,11 @@ export const Bookings: React.FC = () => {
             <select
               value={statusFilter}
               onChange={(e) => {
-                setStatusFilter(e.target.value);
+                const nextStatus = e.target.value;
+                setStatusFilter(nextStatus);
                 setPage(1);
+                if (nextStatus === 'all') setSearchParams({});
+                else setSearchParams({ status: nextStatus });
               }}
               className="h-9 rounded-lg border border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-700 focus:border-zinc-900 focus:ring-zinc-900 shadow-sm"
             >

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   Sparkles,
   ArrowUp,
@@ -33,6 +34,9 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { cn } from '../lib/utils';
 import { VelaLogo } from '../components/ui/VelaLogo';
+import { bookingApi, dashboardApi } from '../lib/api';
+import { queryKeys } from '../lib/queryClient';
+import { getStorefrontUrl } from '../lib/subdomain';
 
 interface ChatMessage {
   id: string;
@@ -56,6 +60,15 @@ export const Dashboard: React.FC = () => {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { data: dashboardSummary } = useQuery({
+    queryKey: queryKeys.merchant.dashboard,
+    queryFn: dashboardApi.getSummary,
+  });
+  const { data: pendingBookingsResult, isLoading: pendingBookingsLoading } = useQuery({
+    queryKey: queryKeys.merchant.bookings({ status: 'pending', page: 1, limit: 3 }),
+    queryFn: () => bookingApi.getBookings({ status: 'pending', page: 1, limit: 3 }),
+  });
+  const pendingBookings = pendingBookingsResult?.bookings ?? [];
 
   // Trade/role context toggle (Barber vs Photographer)
   const [tradeContext, setTradeContext] = useState<'barber' | 'photographer'>(() => {
@@ -77,18 +90,19 @@ export const Dashboard: React.FC = () => {
   const [babatundeStatus, setBabatundeStatus] = useState<'needs_approval' | 'approved'>('needs_approval');
   const [keneStatus, setKeneStatus] = useState<'needs_approval' | 'approved'>('needs_approval');
   const [tayoStatus, setTayoStatus] = useState<'needs_approval' | 'approved'>('needs_approval');
-  const pendingInboxCount = (chukaStatus === 'needs_approval' ? 1 : 0) +
-                            (babatundeStatus === 'needs_approval' ? 1 : 0) +
-                            (keneStatus === 'needs_approval' ? 1 : 0) +
-                            (tayoStatus === 'needs_approval' ? 1 : 0) + 1; // Horizon Capital quote
+  const pendingInboxCount = dashboardSummary?.metrics.pendingBookings ?? 0;
   const isInboxOpen = searchParams.get('inbox') === 'open';
+
+  useEffect(() => {
+    if (isInboxOpen) navigate('/dashboard/bookings?status=pending', { replace: true });
+  }, [isInboxOpen, navigate]);
 
   // Active conversation state
   const [activeTask, setActiveTask] = useState<ActiveTask | null>(() => {
     const taskId = searchParams.get('task');
     if (taskId) {
       try {
-        const savedTasks = localStorage.getItem('vela_agent_tasks');
+        const savedTasks = localStorage.getItem('vela_booking_agent_tasks');
         if (savedTasks) {
           const parsed: ActiveTask[] = JSON.parse(savedTasks);
           const found = parsed.find(t => t.id === taskId);
@@ -140,7 +154,7 @@ export const Dashboard: React.FC = () => {
   // Save tasks to localStorage and update Recent Tasks in sidebar
   const persistTask = (task: ActiveTask) => {
     try {
-      const savedTasks = localStorage.getItem('vela_agent_tasks');
+      const savedTasks = localStorage.getItem('vela_booking_agent_tasks');
       let tasksList: ActiveTask[] = savedTasks ? JSON.parse(savedTasks) : [];
       const existingIndex = tasksList.findIndex(t => t.id === task.id);
       if (existingIndex >= 0) {
@@ -148,7 +162,7 @@ export const Dashboard: React.FC = () => {
       } else {
         tasksList.unshift(task);
       }
-      localStorage.setItem('vela_agent_tasks', JSON.stringify(tasksList));
+      localStorage.setItem('vela_booking_agent_tasks', JSON.stringify(tasksList));
 
       // Update recent tasks metadata for sidebar
       const recentList = tasksList.slice(0, 6).map(t => ({
@@ -157,7 +171,7 @@ export const Dashboard: React.FC = () => {
         category: t.category,
         updatedAt: t.updatedAt
       }));
-      localStorage.setItem('vela_recent_tasks', JSON.stringify(recentList));
+      localStorage.setItem('vela_booking_recent_tasks', JSON.stringify(recentList));
       window.dispatchEvent(new CustomEvent('vela_tasks_updated'));
     } catch (e) {
       console.error('Failed to persist task', e);
@@ -166,7 +180,7 @@ export const Dashboard: React.FC = () => {
 
   const loadTaskById = (taskId: string) => {
     try {
-      const savedTasks = localStorage.getItem('vela_agent_tasks');
+      const savedTasks = localStorage.getItem('vela_booking_agent_tasks');
       if (savedTasks) {
         const parsed: ActiveTask[] = JSON.parse(savedTasks);
         const found = parsed.find(t => t.id === taskId);
@@ -177,18 +191,32 @@ export const Dashboard: React.FC = () => {
       }
     } catch (e) {}
 
-    // Fallback preset tasks if not yet saved in localStorage
-    if (taskId === 'task-amaka-quote') {
-      startAmakaQuoteTask();
-    } else if (taskId === 'task-fill-slots') {
-      startFillOpeningsTask();
-    } else if (taskId === 'task-friday-shoot') {
-      startFridayShootTask();
-    } else if (taskId === 'task-corp-quote') {
-      startCorporateQuoteTask();
-    } else if (taskId === 'task-find-customers') {
-      startFindCustomersTask();
-    }
+    setActiveTask(null);
+  };
+
+  const startShareBookingPageTask = () => {
+    const bookingUrl = getStorefrontUrl(user?.slug);
+    const taskId = `task-booking-link-${Date.now()}`;
+    const task: ActiveTask = {
+      id: taskId,
+      title: 'Share your booking page',
+      category: 'Bookings',
+      updatedAt: 'Just now',
+      messages: [
+        { id: 'm1', sender: 'user', text: 'Show me my booking page link.', timestamp: 'Now' },
+        {
+          id: 'm2',
+          sender: 'agent',
+          text: `Your Vela booking page is ready: ${bookingUrl}`,
+          timestamp: 'Now',
+          widgetType: 'general',
+          widgetData: { isBookingLink: true, bookingUrl },
+        },
+      ],
+    };
+    setActiveTask(task);
+    persistTask(task);
+    setSearchParams({ task: taskId });
   };
 
   const startFindCustomersTask = () => {
@@ -646,161 +674,54 @@ export const Dashboard: React.FC = () => {
 
     setInputValue('');
     const lower = trimmed.toLowerCase();
-
-    // Route to appropriate workflow or handle conversational reply
-    if (lower.includes('fill') || lower.includes('open slots') || lower.includes('empty slots')) {
-      startFillOpeningsTask();
+    if (lower.includes('link') || lower.includes('share') || lower.includes('website')) {
+      startShareBookingPageTask();
       return;
     }
-    if (lower.includes('amaka') || lower.includes('wedding quote') || lower.includes('quote')) {
-      startAmakaQuoteTask();
+    if (lower.includes('inbox') || lower.includes('pending') || lower.includes('request')) {
+      navigate('/dashboard/bookings?status=pending');
       return;
     }
-    if (lower.includes('friday') || lower.includes('shoot ready') || lower.includes('shoot')) {
-      startFridayShootTask();
+    if (lower.includes('calendar') || lower.includes('availability') || lower.includes('slot')) {
+      navigate('/dashboard/calendar');
       return;
     }
-
-    if (lower.includes('inbox') || (lower.includes('manage') && lower.includes('inbox'))) {
-      navigate('/dashboard?inbox=open');
+    if (lower.includes('customer') || lower.includes('client')) {
+      navigate('/dashboard/customers');
       return;
     }
-
-    if (lower.includes('find') && (lower.includes('customer') || lower.includes('client'))) {
-      startFindCustomersTask();
+    if (lower.includes('service') || lower.includes('price') || lower.includes('menu')) {
+      navigate('/dashboard/services');
       return;
     }
-
-    // Add Walk-in
-    if (lower.includes('walk-in') || lower.includes('walk in')) {
-      const taskId = `task-walkin-${Date.now()}`;
-      const newTask: ActiveTask = {
-        id: taskId,
-        title: 'Walk-in for Dele',
-        category: 'Walk-in',
-        updatedAt: 'Just now',
-        messages: [
-          { id: 'm1', sender: 'user', text: trimmed, timestamp: 'Now' },
-          {
-            id: 'm2',
-            sender: 'agent',
-            text: 'Dele is available right now at Chair 1 until 2:00 PM. Here is the quick booking card:',
-            timestamp: 'Now',
-            widgetType: 'walk_in',
-            widgetData: {
-              barber: 'Dele',
-              chair: 'Chair 1',
-              service: 'Haircut & Beard Trim (₦10,000)',
-              time: 'Now (Immediate)',
-              confirmed: false
-            }
-          }
-        ]
-      };
-      setActiveTask(newTask);
-      persistTask(newTask);
-      setSearchParams({ task: taskId });
+    if (lower.includes('revenue') || lower.includes('payment') || lower.includes('money') || lower.includes('payout')) {
+      navigate('/dashboard/financial');
+      return;
+    }
+    if (lower.includes('booking') || lower.includes('appointment') || lower.includes('schedule')) {
+      navigate('/dashboard/bookings');
       return;
     }
 
-    // Block Calendar
-    if (lower.includes('block') || lower.includes('calendar from 2 to 4')) {
-      const taskId = `task-block-${Date.now()}`;
-      const newTask: ActiveTask = {
-        id: taskId,
-        title: 'Calendar block (2:00 – 4:00 PM)',
-        category: 'Calendar',
-        updatedAt: 'Just now',
-        messages: [
-          { id: 'm1', sender: 'user', text: trimmed, timestamp: 'Now' },
-          {
-            id: 'm2',
-            sender: 'agent',
-            text: 'I checked your calendar for today between 2:00 PM and 4:00 PM. No existing appointments are scheduled in this window. Would you like me to block this time?',
-            timestamp: 'Now',
-            widgetType: 'block_calendar',
-            widgetData: {
-              timeWindow: '2:00 PM – 4:00 PM today',
-              affectedBookings: 0,
-              blocked: false
-            }
-          }
-        ]
-      };
-      setActiveTask(newTask);
-      persistTask(newTask);
-      setSearchParams({ task: taskId });
-      return;
-    }
-
-    // Gallery upload
-    if (lower.includes('gallery') || lower.includes('photos')) {
-      const taskId = `task-gallery-${Date.now()}`;
-      const newTask: ActiveTask = {
-        id: taskId,
-        title: 'Publish style photos',
-        category: 'Gallery',
-        updatedAt: 'Just now',
-        messages: [
-          { id: 'm1', sender: 'user', text: trimmed, timestamp: 'Now' },
-          {
-            id: 'm2',
-            sender: 'agent',
-            text: 'I can publish your new style photos directly to your website gallery. When visitors tap "Book this look", they will arrive at booking with this exact service selected.',
-            timestamp: 'Now',
-            widgetType: 'gallery_upload',
-            widgetData: {
-              published: false
-            }
-          }
-        ]
-      };
-      setActiveTask(newTask);
-      persistTask(newTask);
-      setSearchParams({ task: taskId });
-      return;
-    }
-
-    // Default Conversational Reply
-    const userMsg: ChatMessage = { id: `m-${Date.now()}`, sender: 'user', text: trimmed, timestamp: 'Now' };
-    let currentTask = activeTask;
-    if (!currentTask) {
-      const newId = `task-${Date.now()}`;
-      currentTask = {
-        id: newId,
-        title: trimmed.slice(0, 32),
-        category: 'Instruction',
-        updatedAt: 'Just now',
-        messages: [userMsg]
-      };
-      setSearchParams({ task: newId });
-    } else {
-      currentTask = {
-        ...currentTask,
-        messages: [...currentTask.messages, userMsg]
-      };
-    }
-
-    setActiveTask(currentTask);
-    setIsProcessing(true);
-
-    setTimeout(() => {
-      setIsProcessing(false);
-      const agentReply: ChatMessage = {
-        id: `m-rep-${Date.now()}`,
-        sender: 'agent',
-        text: `I’ve checked your business data for "${trimmed}". Everything is synced and ready. What specific action would you like me to take next?`,
-        timestamp: 'Just now',
-        widgetType: 'general'
-      };
-      const finalTask = {
-        ...currentTask!,
-        updatedAt: 'Just now',
-        messages: [...currentTask!.messages, agentReply]
-      };
-      setActiveTask(finalTask);
-      persistTask(finalTask);
-    }, 700);
+    const summary = dashboardSummary?.metrics;
+    const agentReply = summary
+      ? `I’m connected to your live Vela workspace. You have ${summary.totalBookings} bookings, ${summary.pendingBookings} pending requests, and ${summary.activeServices} active services. I can open your bookings, calendar, customers, services, or finances.`
+      : 'I can help you reach your live bookings, calendar, customers, services, finances, and booking page. Try asking me to open one of those.';
+    const taskId = activeTask?.id || `task-${Date.now()}`;
+    const nextTask: ActiveTask = {
+      id: taskId,
+      title: activeTask?.title || trimmed.slice(0, 32),
+      category: 'Vela assistant',
+      updatedAt: 'Just now',
+      messages: [
+        ...(activeTask?.messages || []),
+        { id: `m-user-${Date.now()}`, sender: 'user', text: trimmed, timestamp: 'Now' },
+        { id: `m-agent-${Date.now()}`, sender: 'agent', text: agentReply, timestamp: 'Now' },
+      ],
+    };
+    setActiveTask(nextTask);
+    persistTask(nextTask);
+    setSearchParams({ task: taskId });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -1134,7 +1055,7 @@ export const Dashboard: React.FC = () => {
           {/* Two Main Action Buttons */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
             <button
-              onClick={startFindCustomersTask}
+              onClick={startShareBookingPageTask}
               className="p-4 rounded-2xl bg-[#F7F6F0] border border-[#161817]/15 hover:bg-white hover:border-[#161817] hover:shadow-sm transition-all text-left flex flex-col gap-1.5 group"
             >
               <div className="flex items-center justify-between">
@@ -1142,19 +1063,19 @@ export const Dashboard: React.FC = () => {
                   <Sparkles className="w-4 h-4" />
                 </span>
                 <span className="text-[10px] font-bold text-[#161817]/50 uppercase tracking-wider font-mono">
-                  Demand generation
+                  Your booking page
                 </span>
               </div>
               <div className="font-bold text-sm text-[#161817] group-hover:text-black">
-                Find me customers
+                Share your booking page
               </div>
               <div className="text-xs text-[#161817]/65">
-                Fill Saturday’s 3 openings or attract new clients
+                Let new clients view your services and request a booking
               </div>
             </button>
 
             <button
-              onClick={() => navigate('/dashboard?inbox=open')}
+              onClick={() => navigate('/dashboard/bookings?status=pending')}
               className="p-4 rounded-2xl bg-[#F7F6F0] border border-[#161817]/15 hover:bg-white hover:border-[#161817] hover:shadow-sm transition-all text-left flex flex-col gap-1.5 group"
             >
               <div className="flex items-center justify-between">
@@ -1166,10 +1087,10 @@ export const Dashboard: React.FC = () => {
                 </span>
               </div>
               <div className="font-bold text-sm text-[#161817] group-hover:text-black">
-                Manage my inbox · {pendingInboxCount}
+                Review pending bookings · {pendingInboxCount}
               </div>
               <div className="text-xs text-[#161817]/65">
-                Turn incoming WhatsApp & email leads into paid bookings
+                Review appointment requests from your customers
               </div>
             </button>
           </div>
@@ -1211,50 +1132,41 @@ export const Dashboard: React.FC = () => {
               Needs your decision
             </p>
 
-            <div className="bg-white border border-[#161817]/10 rounded-2xl p-3.5 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
-              <div>
-                <p className="text-xs sm:text-[13.5px] text-[#161817] font-normal leading-snug">
-                  <strong>Two past clients asked about Saturday.</strong> Vela has prepared follow-ups.
-                </p>
-                <p className="text-[11.5px] text-[#161817]/55 mt-0.5">Tunde (11:30 AM) & Femi (2:00 PM) · WhatsApp drafts ready</p>
+            {pendingBookingsLoading ? (
+              <div className="bg-white border border-[#161817]/10 rounded-2xl p-4 text-xs text-[#161817]/60">Checking live booking requests…</div>
+            ) : pendingBookings.length ? pendingBookings.map((booking) => {
+              const service = typeof booking.service === 'object' && booking.service ? booking.service.name : 'Service';
+              const bookingDate = new Date(booking.date);
+              const dateLabel = Number.isNaN(bookingDate.getTime())
+                ? 'Date pending'
+                : new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' }).format(bookingDate);
+              return (
+                <div key={booking._id} className="bg-white border border-[#161817]/10 rounded-2xl p-3.5 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
+                  <div>
+                    <p className="text-xs sm:text-[13.5px] text-[#161817] font-normal leading-snug">
+                      <strong>{booking.customer?.name || 'A customer'} requested {service}.</strong>
+                    </p>
+                    <p className="text-[11.5px] text-[#161817]/55 mt-0.5">{dateLabel} · {booking.timeSlot?.startTime || 'Time to confirm'} · {booking.bookingNumber}</p>
+                  </div>
+                  <button
+                    onClick={() => navigate('/dashboard/bookings?status=pending')}
+                    className="px-3.5 py-1.5 bg-[#161817] hover:bg-[#282b29] text-[#F7F6F0] rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0"
+                  >
+                    Review booking
+                  </button>
+                </div>
+              );
+            }) : (
+              <div className="bg-white border border-[#161817]/10 rounded-2xl p-3.5 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
+                <div>
+                  <p className="text-xs sm:text-[13.5px] text-[#161817] font-normal leading-snug"><strong>No booking requests need your decision.</strong></p>
+                  <p className="text-[11.5px] text-[#161817]/55 mt-0.5">New customer requests will appear here.</p>
+                </div>
+                <button onClick={startShareBookingPageTask} className="px-3.5 py-1.5 bg-[#161817] hover:bg-[#282b29] text-[#F7F6F0] rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0">
+                  Share booking page
+                </button>
               </div>
-              <button
-                onClick={startFillOpeningsTask}
-                className="px-3.5 py-1.5 bg-[#161817] hover:bg-[#282b29] text-[#F7F6F0] rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0"
-              >
-                Review messages
-              </button>
-            </div>
-
-            <div className="bg-white border border-[#161817]/10 rounded-2xl p-3.5 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
-              <div>
-                <p className="text-xs sm:text-[13.5px] text-[#161817] font-normal leading-snug">
-                  <strong>A company wants headshots for 18 staff.</strong> The quotation is ready.
-                </p>
-                <p className="text-[11.5px] text-[#161817]/55 mt-0.5">Horizon Capital · Victoria Island office · ₦350,000 package</p>
-              </div>
-              <button
-                onClick={startCorporateQuoteTask}
-                className="px-3.5 py-1.5 bg-[#161817] hover:bg-[#282b29] text-[#F7F6F0] rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0"
-              >
-                Review quote
-              </button>
-            </div>
-
-            <div className="bg-white border border-[#161817]/10 rounded-2xl p-3.5 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
-              <div>
-                <p className="text-xs sm:text-[13.5px] text-[#161817] font-normal leading-snug">
-                  <strong>Three people asked where your shop is on the same TikTok.</strong> Vela drafted a caption with your location and booking link.
-                </p>
-                <p className="text-[11.5px] text-[#161817]/55 mt-0.5">Low-taper transformation video · 3 comments without address</p>
-              </div>
-              <button
-                onClick={() => setShowTikTokModal(true)}
-                className="px-3.5 py-1.5 bg-white border border-[#161817]/15 hover:bg-[#161817]/5 text-[#161817] rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0"
-              >
-                View suggestion
-              </button>
-            </div>
+            )}
           </div>
 
             {/* Row 3 (Setup): For new merchant */}
@@ -1724,6 +1636,34 @@ export const Dashboard: React.FC = () => {
                   {/* ─────────────────────────────────────────────────────────────
                       INTERACTIVE WIDGET 6: Find Me Customers Flow
                       ───────────────────────────────────────────────────────────── */}
+                  {msg.widgetType === 'general' && msg.widgetData?.isBookingLink && (
+                    <div className="bg-white border border-[#161817]/15 rounded-2xl p-4 shadow-xs space-y-3">
+                      <p className="text-xs font-semibold text-[#161817]">Your Vela booking page</p>
+                      <a href={msg.widgetData.bookingUrl} target="_blank" rel="noopener noreferrer" className="block break-all text-xs text-[#285731] underline">
+                        {msg.widgetData.bookingUrl}
+                      </a>
+                      <div className="flex flex-wrap gap-2">
+                        <a href={msg.widgetData.bookingUrl} target="_blank" rel="noopener noreferrer" className="px-3.5 py-2 bg-[#161817] text-[#F7F6F0] rounded-xl text-xs font-semibold hover:bg-[#282b29] transition-all">
+                          Open booking page
+                        </a>
+                        <button
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(msg.widgetData.bookingUrl);
+                              setCopiedLink(true);
+                              setTimeout(() => setCopiedLink(false), 2000);
+                            } catch {
+                              setCopiedLink(false);
+                            }
+                          }}
+                          className="px-3.5 py-2 bg-white border border-[#161817]/15 text-[#161817] rounded-xl text-xs font-semibold hover:bg-[#161817]/5 transition-all"
+                        >
+                          {copiedLink ? 'Link copied' : 'Copy link'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {msg.widgetType === 'general' && msg.widgetData?.isFindCustomersFlow && (
                     <div className="bg-white border border-[#161817]/15 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
                       {!msg.widgetData.chosenOption ? (

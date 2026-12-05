@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, Outlet, useNavigate } from 'react-router-dom';
 import {
   MessageSquare,
@@ -24,6 +25,8 @@ import { cn } from '../../lib/utils';
 import { VelaLogo } from '../ui/VelaLogo';
 import { getStorefrontUrl } from '../../lib/subdomain';
 import { PageErrorBoundary } from './PageErrorBoundary';
+import { dashboardApi } from '../../lib/api';
+import { queryKeys } from '../../lib/queryClient';
 
 interface TaskItem {
   id: string;
@@ -32,11 +35,7 @@ interface TaskItem {
   updatedAt: string;
 }
 
-const DEFAULT_RECENT_TASKS: TaskItem[] = [
-  { id: 'task-amaka-quote', title: 'Amaka’s wedding quotation', category: 'Quotes', updatedAt: '10m ago' },
-  { id: 'task-fill-slots', title: 'Fill tomorrow’s open slots', category: 'Outreach', updatedAt: '1h ago' },
-  { id: 'task-friday-shoot', title: 'Friday shoot preparation', category: 'Shoot prep', updatedAt: '3h ago' },
-];
+const DEFAULT_RECENT_TASKS: TaskItem[] = [];
 
 export const DashboardLayout: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -44,7 +43,7 @@ export const DashboardLayout: React.FC = () => {
   const [websiteMenuOpen, setWebsiteMenuOpen] = useState(false);
   const [recentTasks, setRecentTasks] = useState<TaskItem[]>(() => {
     try {
-      const saved = localStorage.getItem('vela_recent_tasks');
+      const saved = localStorage.getItem('vela_booking_recent_tasks');
       if (saved) return JSON.parse(saved);
     } catch (e) {
       // fallback
@@ -55,22 +54,17 @@ export const DashboardLayout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const [pendingCount, setPendingCount] = useState(4);
-
-  useEffect(() => {
-    try {
-      const ws = JSON.parse(localStorage.getItem('vela.preview.workspace.v1') || '{}');
-      if (ws.conversations) {
-        setPendingCount(ws.conversations.filter((c: any) => c.status === 'needs_approval').length);
-      }
-    } catch (e) {}
-  }, [location]);
+  const { data: dashboardSummary } = useQuery({
+    queryKey: queryKeys.merchant.dashboard,
+    queryFn: dashboardApi.getSummary,
+  });
+  const pendingCount = dashboardSummary?.metrics.pendingBookings ?? 0;
 
   // Listen for task changes
   useEffect(() => {
     const handleTaskUpdated = () => {
       try {
-        const saved = localStorage.getItem('vela_recent_tasks');
+        const saved = localStorage.getItem('vela_booking_recent_tasks');
         if (saved) setRecentTasks(JSON.parse(saved));
       } catch (e) {}
     };
@@ -90,9 +84,9 @@ export const DashboardLayout: React.FC = () => {
     window.dispatchEvent(new CustomEvent('vela_open_task', { detail: { taskId } }));
   };
 
-  const isInboxActive = location.pathname === '/dashboard' && location.search.includes('inbox=open');
+  const isInboxActive = location.pathname === '/dashboard/bookings' && location.search.includes('status=pending');
   const isAgentActive = location.pathname === '/dashboard' && !isInboxActive;
-  const isBookingsActive = location.pathname.startsWith('/dashboard/bookings') || location.pathname.startsWith('/dashboard/calendar');
+  const isBookingsActive = (location.pathname.startsWith('/dashboard/bookings') && !isInboxActive) || location.pathname.startsWith('/dashboard/calendar');
   const isClientsActive = location.pathname.startsWith('/dashboard/customers');
   const isMoneyActive = location.pathname.startsWith('/dashboard/invoices') || location.pathname.startsWith('/dashboard/financial');
   const isWebsiteActive = location.pathname.startsWith('/dashboard/profile') || location.pathname.startsWith('/dashboard/domains');
@@ -176,7 +170,7 @@ export const DashboardLayout: React.FC = () => {
 
           {/* Inbox */}
           <Link
-            to="/dashboard?inbox=open"
+            to="/dashboard/bookings?status=pending"
             onClick={() => setSidebarOpen(false)}
             className={cn(
               'flex items-center px-3 py-2 text-xs font-medium rounded-xl transition-colors',
@@ -188,7 +182,7 @@ export const DashboardLayout: React.FC = () => {
             <MessageSquare className={cn('h-4 w-4 flex-shrink-0', (sidebarExpanded || sidebarOpen) ? 'mr-3' : 'mx-auto', isInboxActive && 'text-[#C5F36A]')} />
             {(sidebarExpanded || sidebarOpen) && (
               <div className="flex items-center justify-between flex-1">
-                <span>Inbox</span>
+                <span>Requests</span>
                 <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[#161817] text-[#C5F36A] border border-[#C5F36A]/30">{pendingCount}</span>
               </div>
             )}
