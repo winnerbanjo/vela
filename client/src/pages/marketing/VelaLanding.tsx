@@ -319,7 +319,7 @@ export const VelaLanding: React.FC = () => {
                       </li>
                       <li className="flex items-start gap-2">
                         <Check className="w-4 h-4 text-[#16a34a] shrink-0 mt-0.5" />
-                        <span>Dedicated booking website (vela.ng/p/yourname)</span>
+                        <span>Dedicated booking website (myvela.ng/p/yourname)</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <Check className="w-4 h-4 text-[#16a34a] shrink-0 mt-0.5" />
@@ -435,7 +435,7 @@ export const VelaLanding: React.FC = () => {
                   </button>
                   {activeFaq === 1 && (
                     <div className="px-5 sm:px-6 pb-5 pt-1 text-xs sm:text-sm text-[#161817]/70 leading-relaxed border-t border-[#161817]/06">
-                      Yes. Every plan includes your own dedicated booking page (e.g. <code>vela.ng/p/yourname</code>) where clients can view services, pick open times, and pay deposits. On the Scale plan, you can connect your own custom domain (e.g. <code>yourname.biz</code>).
+                      Yes. Every plan includes your own dedicated booking page (e.g. <code>myvela.ng/p/yourname</code>) where clients can view services, pick open times, and pay deposits. On the Scale plan, you can connect your own custom domain (e.g. <code>yourname.biz</code>).
                     </div>
                   )}
                 </div>
