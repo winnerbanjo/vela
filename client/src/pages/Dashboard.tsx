@@ -1012,7 +1012,8 @@ export const Dashboard: React.FC = () => {
           {/* Show only the business type chosen during signup */}
           <div className="flex items-center justify-between mb-8">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#161817]/5 rounded-xl border border-[#161817]/10 text-xs font-semibold text-[#161817]/75">
-              {tradeContext === 'photographer' ? <Camera className="w-3.5 h-3.5" /> : <Scissors className="w-3.5 h-3.5" />}
+              {user?.industry === 'photography' && <Camera className="w-3.5 h-3.5" />}
+              {user?.industry === 'barber' && <Scissors className="w-3.5 h-3.5" />}
               <span>{businessTypeLabel}</span>
             </div>
 
