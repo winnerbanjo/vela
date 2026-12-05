@@ -1,7 +1,7 @@
 /**
  * Subdomain Routing Utility
  * Extracts tenant slug from hostname for dynamic subdomain routing
- * Supports: nilebooking.co, www.nilebooking.co, and *.nilebooking.co subdomains
+ * Supports NileBooking subdomains and Vela's *.myvela.ng merchant URLs.
  */
 
 export interface TenantConfig {
@@ -22,6 +22,7 @@ export const getSubdomain = (): string | null => {
 
     const host = window.location.hostname.toLowerCase().trim();
     const path = window.location.pathname;
+    const reservedVelaSubdomains = new Set(['www', 'app', 'admin', 'api']);
 
     // Bypass auth, dashboard, and admin paths
     if (
@@ -44,6 +45,11 @@ export const getSubdomain = (): string | null => {
           return sub;
         }
       }
+    }
+
+    const velaMatch = host.match(/^([a-z0-9][a-z0-9-]*)\.myvela\.ng$/);
+    if (velaMatch && !reservedVelaSubdomains.has(velaMatch[1])) {
+      return velaMatch[1];
     }
 
     // Vercel preview domains (*.vercel.app)
@@ -109,6 +115,9 @@ export const getStorefrontUrl = (slug?: string | null): string => {
   const host = window.location.hostname;
   const protocol = window.location.protocol;
 
+  if (host === 'myvela.ng' || host.endsWith('.myvela.ng')) {
+    return `${protocol}//${merchantSlug}.myvela.ng`;
+  }
   if (host.includes('nilebooking.co')) {
     return `${protocol}//${merchantSlug}.nilebooking.co`;
   }

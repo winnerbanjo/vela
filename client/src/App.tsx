@@ -84,6 +84,7 @@ const NileCollective = lazy(() => import('./pages/ecosystem/NileCollective').the
 function getMerchantSlug(): string | null {
   const host = window.location.hostname.toLowerCase();
   const path = window.location.pathname;
+  const reservedVelaSubdomains = new Set(['www', 'app', 'admin', 'api']);
 
   if (
     path.startsWith('/login') ||
@@ -98,6 +99,11 @@ function getMerchantSlug(): string | null {
   const match = host.match(/^([a-z0-9][a-z0-9-]*)\.nilebooking\.co$/);
   if (match && match[1] !== 'www' && match[1] !== 'app') {
     return match[1];
+  }
+
+  const velaMatch = host.match(/^([a-z0-9][a-z0-9-]*)\.myvela\.ng$/);
+  if (velaMatch && !reservedVelaSubdomains.has(velaMatch[1])) {
+    return velaMatch[1];
   }
 
   if (host !== 'localhost' && !host.includes('.') === false && host.endsWith('.localhost')) {
@@ -306,9 +312,18 @@ function RootRedirector() {
   return isAuthenticated ? <Navigate to="/dashboard" replace /> : <Navigate to="/login" replace />;
 }
 
+function AdminRootRedirector() {
+  const { isAuthenticated } = useAuth();
+  const hasAdminSession = localStorage.getItem('nile_admin_auth') === 'true';
+  return (isAuthenticated || hasAdminSession)
+    ? <Navigate to="/admin/dashboard" replace />
+    : <Navigate to="/admin/portal" replace />;
+}
+
 function MainApp() {
   const host = window.location.hostname.toLowerCase();
   const isAppSubdomain = host.startsWith('app.');
+  const isAdminSubdomain = host === 'admin.myvela.ng';
   const isProdMarketing = host === 'nilebooking.co' || host === 'www.nilebooking.co';
 
   return (
@@ -317,12 +332,12 @@ function MainApp() {
         <Suspense fallback={<PageLoader />}>
           <Routes>
             {/* Auth */}
-            <Route path="/login" element={isProdMarketing ? <RedirectToApp /> : <Login />} />
-            <Route path="/register" element={isProdMarketing ? <RedirectToApp /> : <Register />} />
-            <Route path="/verify-otp" element={isProdMarketing ? <RedirectToApp /> : <VerifyOtp />} />
+            <Route path="/login" element={isProdMarketing ? <RedirectToApp /> : isAdminSubdomain ? <Navigate to="/admin/portal" replace /> : <Login />} />
+            <Route path="/register" element={isProdMarketing ? <RedirectToApp /> : isAdminSubdomain ? <Navigate to="/admin/portal" replace /> : <Register />} />
+            <Route path="/verify-otp" element={isProdMarketing ? <RedirectToApp /> : isAdminSubdomain ? <Navigate to="/admin/portal" replace /> : <VerifyOtp />} />
 
             {/* Marketing */}
-            <Route path="/" element={isAppSubdomain ? <RootRedirector /> : <VelaLanding />} />
+            <Route path="/" element={isAdminSubdomain ? <AdminRootRedirector /> : isAppSubdomain ? <RootRedirector /> : <VelaLanding />} />
             <Route path="/vela" element={<VelaLanding />} />
             <Route path="/nile" element={<Landing />} />
             <Route path="/product" element={<><Navbar /><Product /><Footer /></>} />

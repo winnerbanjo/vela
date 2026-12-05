@@ -320,11 +320,11 @@ export const CustomDomains: React.FC = () => {
                 className="flex-1 h-9 rounded-l-lg rounded-r-none border-zinc-300 text-xs"
               />
               <span className="h-9 px-3 bg-zinc-100 border border-l-0 border-zinc-300 rounded-r-lg text-xs text-zinc-600 font-mono flex items-center">
-                .nilebooking.co
+                .myvela.ng
               </span>
             </div>
             <p className="text-[11px] text-zinc-400 font-normal">
-              Your default store address: <span className="font-mono text-zinc-700">{subdomain || defaultSubdomain}.nilebooking.co</span>
+              Your default store address: <span className="font-mono text-zinc-700">{subdomain || defaultSubdomain}.myvela.ng</span>
             </p>
 
             <Button

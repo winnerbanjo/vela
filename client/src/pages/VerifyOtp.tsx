@@ -152,7 +152,7 @@ export const VerifyOtp: React.FC = () => {
   };
 
   // --- WEBSITE PHASE HANDLERS ---
-  const websiteUrl = verifiedUser ? `${verifiedUser.slug}.nilebooking.co` : '';
+  const websiteUrl = verifiedUser ? `${verifiedUser.slug}.myvela.ng` : '';
 
   const handleCopyUrl = () => {
     navigator.clipboard.writeText(`https://${websiteUrl}`);

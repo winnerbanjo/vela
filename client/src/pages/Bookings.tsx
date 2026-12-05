@@ -10,6 +10,7 @@ import type { Booking } from '../types';
 import { format } from 'date-fns';
 import { safeDate } from '../lib/utils';
 import { useAuth } from '../contexts/AuthContext';
+import { getStorefrontUrl } from '../lib/subdomain';
 
 export const Bookings: React.FC = () => {
   const { user } = useAuth();
@@ -147,7 +148,7 @@ export const Bookings: React.FC = () => {
                         primaryAction={statusFilter === 'all' ? {
                           label: 'Copy Booking Link',
                           onClick: () => {
-                            const url = `https://nilebooking.co/p/${user?.slug || ''}`;
+                            const url = getStorefrontUrl(user?.slug);
                             navigator.clipboard.writeText(url);
                             alert('Booking link copied to clipboard!');
                           }

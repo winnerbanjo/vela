@@ -34,7 +34,7 @@ export const ShareCard: React.FC<ShareCardProps> = ({ industry = 'barber' }) => 
 
   const businessName = user?.businessName || 'Your Business';
   const businessSlug = user?.slug || 'yourbusiness';
-  const businessUrl = `${businessSlug}.nilebooking.co`;
+  const businessUrl = `${businessSlug}.myvela.ng`;
   const instagramHandle = user?.socialHandles?.instagram || '@yourbusiness';
   const twitterHandle = user?.socialHandles?.twitter || '@yourbusiness';
 
