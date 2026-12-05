@@ -14,6 +14,7 @@ interface AuthContextType {
     businessName?: string;
     phone?: string;
     country?: string;
+    industry?: User['industry'];
   }) => Promise<void>;
   logout: () => void;
 }
@@ -79,6 +80,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       role: response.role as 'customer' | 'provider' | 'admin',
       slug: response.slug,
       businessName: response.businessName,
+      industry: response.industry,
     };
     setUser(loggedUser);
     localStorage.setItem('nile_user', JSON.stringify(loggedUser));

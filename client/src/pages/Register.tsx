@@ -4,15 +4,17 @@ import { authApi } from '../lib/api';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
-import { ArrowRight, ArrowLeft, Eye, EyeOff, Scissors, Dumbbell, Heart, Briefcase, LayoutGrid, Check } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Eye, EyeOff, Scissors, Dumbbell, Heart, Briefcase, LayoutGrid, Camera, Check } from 'lucide-react';
 
 const INDUSTRIES = [
   { id: 'barber', label: 'Barbers & Stylists', icon: Scissors },
   { id: 'fitness', label: 'Fitness & Wellness', icon: Dumbbell },
   { id: 'beauty', label: 'Beauty & Spa', icon: Heart },
+  { id: 'photography', label: 'Photography & Studio', icon: Camera },
   { id: 'professional', label: 'Professional Services', icon: Briefcase },
   { id: 'other', label: 'Other', icon: LayoutGrid },
-];
+] as const;
+type Industry = typeof INDUSTRIES[number]['id'];
 
 export const Register: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -37,7 +39,7 @@ export const Register: React.FC = () => {
     businessName: '',
     phone: '',
     country: 'Nigeria',
-    industry: '',
+    industry: '' as '' | Industry,
     slug: '',
     bankName: '',
     accountName: '',

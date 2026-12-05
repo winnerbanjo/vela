@@ -3,6 +3,7 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Sparkles,
+  ArrowLeft,
   ArrowUp,
   Calendar,
   Clock,
@@ -71,10 +72,15 @@ export const Dashboard: React.FC = () => {
   const pendingBookings = pendingBookingsResult?.bookings ?? [];
 
   // Trade/role context toggle (Barber vs Photographer)
-  const [tradeContext, setTradeContext] = useState<'barber' | 'photographer'>(() => {
-    if (user?.industry === 'fitness' || user?.industry === 'beauty') return 'barber';
-    return (localStorage.getItem('vela_trade_context') as 'barber' | 'photographer') || 'barber';
-  });
+  const tradeContext: 'barber' | 'photographer' = user?.industry === 'photography' ? 'photographer' : 'barber';
+  const businessTypeLabel = {
+    barber: 'Barber & Salon',
+    fitness: 'Fitness & Wellness',
+    beauty: 'Beauty & Spa',
+    photography: 'Photography & Studio',
+    professional: 'Professional Services',
+    other: 'Your business',
+  }[user?.industry || 'other'];
 
   // Input state
   const [inputValue, setInputValue] = useState('');
@@ -123,12 +129,6 @@ export const Dashboard: React.FC = () => {
     }
   }, [activeTask?.messages, isProcessing]);
 
-  // Sync trade context to localStorage
-  const handleTradeChange = (newTrade: 'barber' | 'photographer') => {
-    setTradeContext(newTrade);
-    localStorage.setItem('vela_trade_context', newTrade);
-  };
-
   // Listen for custom events from Sidebar
   useEffect(() => {
     const handleNewTaskEvent = () => {
@@ -159,9 +159,10 @@ export const Dashboard: React.FC = () => {
       const existingIndex = tasksList.findIndex(t => t.id === task.id);
       if (existingIndex >= 0) {
         tasksList[existingIndex] = task;
-      } else {
-        tasksList.unshift(task);
       }
+      tasksList = [task, ...tasksList.filter(savedTask =>
+        savedTask.id !== task.id && !(savedTask.title === task.title && savedTask.category === task.category)
+      )];
       localStorage.setItem('vela_booking_agent_tasks', JSON.stringify(tasksList));
 
       // Update recent tasks metadata for sidebar
@@ -1008,35 +1009,11 @@ export const Dashboard: React.FC = () => {
         ) : (
           <div className="flex-1 flex flex-col justify-center px-4 py-8 sm:py-12 max-w-2xl mx-auto w-full animate-in fade-in duration-300">
           
-          {/* Trade Context Switcher (Discreet & practical) */}
+          {/* Show only the business type chosen during signup */}
           <div className="flex items-center justify-between mb-8">
-            <div className="inline-flex items-center gap-1.5 p-1 bg-[#161817]/5 rounded-xl border border-[#161817]/10">
-              <button
-                type="button"
-                onClick={() => handleTradeChange('barber')}
-                className={cn(
-                  'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
-                  tradeContext === 'barber'
-                    ? 'bg-[#161817] text-[#F7F6F0] shadow-xs'
-                    : 'text-[#161817]/60 hover:text-[#161817]'
-                )}
-              >
-                <Scissors className="w-3.5 h-3.5" />
-                <span>Barber & Salon</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTradeChange('photographer')}
-                className={cn(
-                  'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all',
-                  tradeContext === 'photographer'
-                    ? 'bg-[#161817] text-[#F7F6F0] shadow-xs'
-                    : 'text-[#161817]/60 hover:text-[#161817]'
-                )}
-              >
-                <Camera className="w-3.5 h-3.5" />
-                <span>Photographer & Studio</span>
-              </button>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#161817]/5 rounded-xl border border-[#161817]/10 text-xs font-semibold text-[#161817]/75">
+              {tradeContext === 'photographer' ? <Camera className="w-3.5 h-3.5" /> : <Scissors className="w-3.5 h-3.5" />}
+              <span>{businessTypeLabel}</span>
             </div>
 
             <div className="hidden sm:flex items-center gap-1.5 text-xs text-[#161817]/50 font-medium">
@@ -1058,10 +1035,7 @@ export const Dashboard: React.FC = () => {
               onClick={startShareBookingPageTask}
               className="p-4 rounded-2xl bg-[#F7F6F0] border border-[#161817]/15 hover:bg-white hover:border-[#161817] hover:shadow-sm transition-all text-left flex flex-col gap-1.5 group"
             >
-              <div className="flex items-center justify-between">
-                <span className="w-8 h-8 rounded-lg bg-[#C5F36A] border border-[#161817]/20 flex items-center justify-center text-[#161817]">
-                  <Sparkles className="w-4 h-4" />
-                </span>
+              <div className="flex items-center justify-end">
                 <span className="text-[10px] font-bold text-[#161817]/50 uppercase tracking-wider font-mono">
                   Your booking page
                 </span>
@@ -1210,7 +1184,7 @@ export const Dashboard: React.FC = () => {
                 }}
                 className="px-2.5 py-1 text-xs text-[#161817]/70 hover:text-[#161817] hover:bg-[#161817]/5 rounded-lg transition-colors font-medium"
               >
-                Close task
+                <span className="inline-flex items-center gap-1"><ArrowLeft className="h-3.5 w-3.5" /> Back</span>
               </button>
             </div>
           </div>

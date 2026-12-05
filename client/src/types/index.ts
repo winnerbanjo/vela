@@ -6,6 +6,7 @@ export interface User {
   role: 'customer' | 'provider' | 'admin';
   slug?: string;
   businessName?: string;
+  industry?: 'barber' | 'fitness' | 'beauty' | 'photography' | 'professional' | 'other';
   phone?: string;
   bio?: string;
   location?: string;
@@ -51,6 +52,7 @@ export interface AuthResponse {
   role: string;
   slug?: string;
   businessName?: string;
+  industry?: 'barber' | 'fitness' | 'beauty' | 'photography' | 'professional' | 'other';
   token: string;
 }
 

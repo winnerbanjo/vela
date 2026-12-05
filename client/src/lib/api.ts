@@ -95,6 +95,7 @@ export const authApi = {
     businessName?: string;
     phone?: string;
     country?: string;
+    industry?: 'barber' | 'fitness' | 'beauty' | 'photography' | 'professional' | 'other';
   }) => {
     const response = await request<{
       message: string;
@@ -115,6 +116,7 @@ export const authApi = {
       role: string;
       slug: string;
       businessName: string;
+      industry?: User['industry'];
       token: string;
     }>('/auth/verify-otp', {
       method: 'POST',
@@ -155,6 +157,7 @@ export const authApi = {
       role: string;
       slug: string;
       businessName: string;
+      industry?: User['industry'];
       token: string;
     }>('/auth/login', {
       method: 'POST',

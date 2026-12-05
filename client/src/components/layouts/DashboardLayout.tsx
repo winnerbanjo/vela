@@ -9,12 +9,12 @@ import {
   Globe,
   GalleryHorizontal,
   ChevronRight,
+  ArrowLeft,
   Plus,
   LogOut,
   Menu,
   X,
   ExternalLink,
-  Sparkles,
   Clock,
   Settings,
   Scissors,
@@ -156,6 +156,7 @@ export const DashboardLayout: React.FC = () => {
           {/* Agent */}
           <Link
             to="/dashboard"
+            title="Agent"
             onClick={() => setSidebarOpen(false)}
             className={cn(
               'flex items-center px-3 py-2 text-xs font-medium rounded-xl transition-colors',
@@ -164,8 +165,7 @@ export const DashboardLayout: React.FC = () => {
                 : 'text-[#161817]/75 hover:bg-[#161817]/5 hover:text-[#161817]'
             )}
           >
-            <Sparkles className={cn('h-4 w-4 flex-shrink-0', (sidebarExpanded || sidebarOpen) ? 'mr-3' : 'mx-auto', isAgentActive && 'text-[#C5F36A]')} />
-            {(sidebarExpanded || sidebarOpen) && <span>Agent</span>}
+            {(sidebarExpanded || sidebarOpen) ? <span>Agent</span> : <span className="mx-auto text-[10px] font-bold text-[#C5F36A]">A</span>}
           </Link>
 
           {/* Inbox */}
@@ -392,6 +392,23 @@ export const DashboardLayout: React.FC = () => {
 
       {/* Main Content Workspace */}
       <div className={cn('flex-1 flex flex-col transition-all duration-200 min-h-0', sidebarExpanded ? 'lg:pl-64' : 'lg:pl-16')}>
+        {location.pathname !== '/dashboard' && (
+          <div className="px-4 py-2 border-b border-[#161817]/10 bg-[#F7F6F0]/90">
+            <button
+              type="button"
+              onClick={() => {
+                const historyIndex = window.history.state?.idx;
+                if (typeof historyIndex === 'number' && historyIndex > 0) navigate(-1);
+                else navigate('/dashboard');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#161817]/70 hover:bg-[#161817]/5 hover:text-[#161817] transition-colors"
+              aria-label="Go back"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back
+            </button>
+          </div>
+        )}
         <main className="flex-1 flex flex-col min-h-0">
           <PageErrorBoundary>
             <Outlet />
@@ -408,7 +425,6 @@ export const DashboardLayout: React.FC = () => {
             isAgentActive ? 'text-[#161817] font-bold' : 'text-[#161817]/60'
           )}
         >
-          <Sparkles className={cn('h-4 w-4 mb-0.5', isAgentActive && 'text-[#161817]')} />
           <span>Agent</span>
         </Link>
         <Link
