@@ -2385,32 +2385,12 @@ body {
    VELA AI (VERSION 2) STYLES
    ========================================================================== */
 
-/* Brand Logo with typeset AI */
-.brand-link-ai {
+/* Brand Logo */
+.brand-link {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   text-decoration: none;
-}
-
-.logo-ai-badge {
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  background-color: var(--color-ink);
-  color: var(--color-warm-white);
-  padding: 2.5px 7px;
-  border-radius: 6px;
-  line-height: 1;
-  text-transform: uppercase;
-  display: inline-block;
-  vertical-align: middle;
-}
-
-.footer-ai-badge {
-  background-color: var(--color-lime);
-  color: var(--color-ink);
 }
 
 /* Photo Overlays for v2 */

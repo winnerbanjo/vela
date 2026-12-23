@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Phone } from 'lucide-react';
-import { NileLogo } from '../ui/NileLogo';
 
 export const Footer: React.FC = () => {
   return (
@@ -120,7 +119,7 @@ export const Footer: React.FC = () => {
         <div className="pt-8 border-t border-zinc-100 flex flex-col sm:flex-row items-center justify-between text-xs text-zinc-400 gap-4">
           <div className="flex items-center gap-3">
             <img src="/vela-logo-black-opt.png" alt="vela" className="h-5 w-auto object-contain" />
-            <p>© {new Date().getFullYear()} Vela Technologies. Formerly Nile Booking. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} Vela Technologies. All rights reserved.</p>
           </div>
           <p className="font-mono text-[11px] text-zinc-400">Vela — Built for service businesses whose time is worth paying for.</p>
         </div>

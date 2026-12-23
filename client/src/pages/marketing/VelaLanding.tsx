@@ -35,12 +35,8 @@ export const VelaLanding: React.FC = () => {
         <header className="relative z-50 py-5 sm:py-6">
           <div className="max-w-[1240px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
             
-            {/* Brand Logo with AI Badge */}
-            <Link to="/" className="inline-flex items-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#161817] rounded" aria-label="Vela AI Homepage">
+            <Link to="/" className="inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#161817] rounded" aria-label="Vela Homepage">
               <img src="/vela-logo-black-opt.png" alt="vela" className="h-7 sm:h-8 w-auto object-contain" />
-              <span className="bg-[#161817] text-[#C5F36A] text-[10px] sm:text-[11px] font-bold px-1.5 py-0.5 rounded tracking-wider uppercase font-mono">
-                AI
-              </span>
             </Link>
 
             {/* Desktop Navigation */}
@@ -509,11 +505,8 @@ export const VelaLanding: React.FC = () => {
             <div className="flex flex-col md:flex-row justify-between gap-10 pb-10 border-b border-white/10">
               {/* Brand Column */}
               <div className="max-w-sm text-left">
-                <Link to="/" className="inline-flex items-center gap-1.5 mb-3" aria-label="Vela AI Homepage">
+                <Link to="/" className="inline-flex items-center mb-3" aria-label="Vela Homepage">
                   <img src="/vela-logo-lime-opt.png" alt="vela" className="h-8 w-auto object-contain" />
-                  <span className="bg-[#C5F36A] text-[#161817] text-[10px] font-bold px-1.5 py-0.5 rounded tracking-wider uppercase font-mono">
-                    AI
-                  </span>
                 </Link>
                 <p className="text-sm text-[#F7F6F0]/60 leading-relaxed">
                   The AI agent for service businesses. Give clients a website to book and pay a deposit. Vela sends reminders and helps you bring past clients back.

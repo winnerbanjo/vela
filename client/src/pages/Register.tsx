@@ -4,6 +4,7 @@ import { authApi } from '../lib/api';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
+import { VelaLogo } from '../components/ui/VelaLogo';
 import { ArrowRight, ArrowLeft, Eye, EyeOff, Scissors, Dumbbell, Heart, Briefcase, LayoutGrid, Check } from 'lucide-react';
 
 const INDUSTRIES = [
@@ -125,9 +126,8 @@ export const Register: React.FC = () => {
         {/* Logo Header */}
         <div className="text-center space-y-2">
           <div className="inline-flex justify-center mb-1">
-            <Link to="/" className="inline-flex items-center gap-1.5 font-bold tracking-tight text-xl text-[#161817]">
-              <span className="font-serif tracking-tight font-extrabold text-2xl lowercase">vela</span>
-              <span className="bg-[#161817] text-[#C5F36A] text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md uppercase">AI</span>
+            <Link to="/" className="inline-flex items-center font-bold tracking-tight text-xl text-[#161817]">
+              <VelaLogo size="lg" />
             </Link>
           </div>
           <h1 className="text-2xl font-semibold text-zinc-900 tracking-tight">

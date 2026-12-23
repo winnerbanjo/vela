@@ -21,7 +21,7 @@ export const FaqPage: React.FC = () => {
     },
     {
       q: 'Can I manage my business on mobile?',
-      a: 'Yes. Your Nile Booking dashboard works seamlessly across mobile, tablet, and desktop devices.',
+      a: 'Yes. Your Vela dashboard works seamlessly across mobile, tablet, and desktop devices.',
     },
     {
       q: 'Can I change plans later?',

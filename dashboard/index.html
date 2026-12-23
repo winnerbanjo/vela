@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Agent Workspace · Vela AI</title>
-  <meta name="description" content="Vela AI sales assistant workspace for service professionals.">
+  <title>Agent Workspace · Vela</title>
+  <meta name="description" content="Vela sales assistant workspace for service professionals.">
   <link rel="icon" type="image/svg+xml" href="/assets/vela-logo-black-opt.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -997,7 +997,7 @@
 <body>
 
   <div class="app-container">
-    
+
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
@@ -1021,7 +1021,7 @@
         <a href="#inbox" class="nav-item">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
           <span>Inbox</span>
-          <span class="nav-badge">4</span>
+
         </a>
         <a href="#bookings" class="nav-item">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -1041,26 +1041,6 @@
         </a>
       </nav>
 
-      <div class="recent-tasks-section">
-        <button type="button" class="recent-title-toggle" id="recentTasksToggle" onclick="toggleRecentTasks()">
-          <span>Recent tasks</span>
-          <span id="recentTasksChevron" style="font-size:11px; transition:transform 0.2s;">▸</span>
-        </button>
-        <div id="recentTasksList" style="display:none;">
-          <button class="task-history-btn" onclick="runWorkflow('wedding_quote')">
-            <span class="title">Amaka’s wedding quote</span>
-            <span style="font-size:10px; opacity:0.4;">10m</span>
-          </button>
-          <button class="task-history-btn" onclick="runWorkflow('fill_slots')">
-            <span class="title">Fill tomorrow’s slots</span>
-            <span style="font-size:10px; opacity:0.4;">1h</span>
-          </button>
-          <button class="task-history-btn" onclick="runWorkflow('friday_shoot')">
-            <span class="title">Friday shoot preparation</span>
-            <span style="font-size:10px; opacity:0.4;">3h</span>
-          </button>
-        </div>
-      </div>
 
       <div class="sidebar-footer">
         <a href="#apps" class="nav-item apps-link" id="navAppsLink">
@@ -1075,14 +1055,13 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
           <span>Help &amp; guides</span>
         </a>
-        <div class="owner-info">Studio Teni</div>
-        <div class="owner-role">Local demo workspace</div>
+        <div class="owner-info">My business</div>
       </div>
     </aside>
 
     <!-- Main Workspace -->
     <main class="main-workspace">
-      
+
       <!-- Mobile Bar -->
       <div class="mobile-bar">
         <button class="menu-toggle-btn" id="openSidebarBtn" aria-label="Open navigation">
@@ -1116,12 +1095,6 @@
           </button>
         </div>
 
-        <!-- Two simple, single-line buttons below composer -->
-        <div class="home-shortcuts-row">
-          <button type="button" class="home-shortcut-btn primary" onclick="runFindCustomersFlow()">Find me customers</button>
-          <button type="button" class="home-shortcut-btn secondary" onclick="location.hash = 'inbox'">Review inbox</button>
-        </div>
-
         <!-- Decisions Review Row -->
         <div class="quiet-decision-panel" id="quietReviewRow" style="display:none;" onclick="openDecisionTriage()">
           <div class="quiet-decision-header" id="quietReviewHeader" onclick="openDecisionTriage()">
@@ -1139,7 +1112,7 @@
 
       <!-- State 2: Conversation View -->
       <div class="chat-view" id="chatView">
-        
+
         <div class="chat-header-bar">
           <div class="chat-title" id="chatTaskTitle">Active Task</div>
           <button class="action-btn-sm" onclick="closeCurrentTask()">Close task</button>
@@ -1287,7 +1260,7 @@
         </div>
         <div style="margin-bottom:8px; font-weight:600;">Suggested caption with address & booking link:</div>
         <div style="background:#fff; border:1px solid #161817; border-radius:8px; padding:12px; font-size:12.5px; line-height:1.45;" id="suggestedCaptionText">
-Crisp low taper fade at Studio Teni. ✨ Located at 14 Bishop Oluwole St, Victoria Island. Tap the link in bio to lock in your Saturday appointment! #LagosBarber #VictoriaIsland #TaperFade
+Crisp low taper fade at My business. ✨ Located at 14 Bishop Oluwole St, Victoria Island. Tap the link in bio to lock in your Saturday appointment! #LagosBarber #VictoriaIsland #TaperFade
         </div>
       </div>
       <div style="display:flex; gap:10px;">
@@ -1301,20 +1274,7 @@ Crisp low taper fade at Studio Teni. ✨ Located at 14 Bishop Oluwole St, Victor
     let currentMode = 'barber';
 
     function renderSuggestions() {
-      const container = document.getElementById('suggestionsRow');
-      if (currentMode === 'barber') {
-        container.innerHTML = `
-          <button class="suggestion-chip" onclick="runWorkflow('fill_slots')">Fill tomorrow’s open slots</button>
-          <button class="suggestion-chip" onclick="runWorkflow('walk_in')">Add a walk-in</button>
-          <button class="suggestion-chip" onclick="openBookingModal('Tobi Adebayo', 'Haircut and beard', '1:00 PM today', '₦2,000 paid · ₦8,000 balance')">Show my next client</button>
-        `;
-      } else {
-        container.innerHTML = `
-          <button class="suggestion-chip" onclick="runWorkflow('wedding_quote')">Prepare a quotation</button>
-          <button class="suggestion-chip" onclick="runWorkflow('unpaid_deposits')">Follow up unpaid deposits</button>
-          <button class="suggestion-chip" onclick="runWorkflow('friday_shoot')">Get Friday’s shoot ready</button>
-        `;
-      }
+      document.getElementById('suggestionsRow').innerHTML = '';
     }
 
     // Workflows execution
@@ -1335,7 +1295,7 @@ Crisp low taper fade at Studio Teni. ✨ Located at 14 Bishop Oluwole St, Victor
           <div class="msg-block">
             <div class="msg-sender-line"><span class="ai-badge">AI</span><span>Vela · Just now</span></div>
             <div class="msg-bubble">Two past clients previously enquired about Saturday appointments and are eligible for WhatsApp follow-up:</div>
-            
+
             <div class="record-card">
               <div class="record-header">
                 <span style="font-weight:700; font-size:13px;">Saturday Openings (Dele · Chair 1)</span>
@@ -1349,7 +1309,7 @@ Crisp low taper fade at Studio Teni. ✨ Located at 14 Bishop Oluwole St, Victor
                   </div>
                   <div style="font-size:11.5px; color:#666; margin-bottom:6px;">Assigned slot: Saturday at 11:30 AM · Haircut & Beard (₦10,000)</div>
                   <div style="background:#fff; border:1px solid #deded9; border-radius:8px; padding:8px 10px; font-style:italic; font-size:12px;">
-                    “Hi Tunde! You asked about Saturday haircuts at Studio Teni. Dele has an opening at 11:30 AM. Would you like me to hold this chair for you?”
+                    “Hi Tunde! You asked about Saturday haircuts at My business. Dele has an opening at 11:30 AM. Would you like me to hold this chair for you?”
                   </div>
                 </div>
 
@@ -1412,7 +1372,7 @@ Crisp low taper fade at Studio Teni. ✨ Located at 14 Bishop Oluwole St, Victor
           <div class="msg-block">
             <div class="msg-sender-line"><span class="ai-badge">AI</span><span>Vela · Just now</span></div>
             <div class="msg-bubble">I checked tomorrow’s schedule with Dele. You have two open appointment slots:</div>
-            
+
             <div class="record-card">
               <div class="record-header">
                 <span style="font-weight:700; font-size:13px;">Tomorrow's Openings (Dele)</span>
@@ -1422,7 +1382,7 @@ Crisp low taper fade at Studio Teni. ✨ Located at 14 Bishop Oluwole St, Victor
                 <div class="item-pill"><strong>11:00 AM</strong><br><span style="color:#666;">Finishes 11:45 · Buffer to 11:55</span></div>
                 <div class="item-pill"><strong>2:30 PM</strong><br><span style="color:#666;">Finishes 3:15 · Buffer to 3:25</span></div>
               </div>
-              
+
               <div style="border-top:1px solid var(--border-subtle); padding-top:10px;">
                 <div style="font-size:11px; font-weight:700; text-transform:uppercase; color:#777; margin-bottom:8px;">Eligible Past Clients (2)</div>
                 <div style="background:#F7F6F0; padding:10px; border-radius:10px; margin-bottom:8px; font-size:12px;">
@@ -1766,7 +1726,7 @@ Crisp low taper fade at Studio Teni. ✨ Located at 14 Bishop Oluwole St, Victor
         </div>
         <div class="msg-block">
           <div class="msg-sender-line"><span class="ai-badge">AI</span><span>Vela · Just now</span></div>
-          <div class="msg-bubble">Targeted customer acquisition based on Studio Teni's published services and Victoria Island location:</div>
+          <div class="msg-bubble">Targeted customer acquisition based on My business's published services and Victoria Island location:</div>
 
           <div class="findings-container">
             <div class="finding-card">
@@ -1822,7 +1782,7 @@ Crisp low taper fade at Studio Teni. ✨ Located at 14 Bishop Oluwole St, Victor
                 <li>Shot 2 (7-14s): Clipper sweep with guard #2 + foil shaver blend.</li>
                 <li>Shot 3 (14-20s): Mirror reveal with razor finish and hair oil sheen.</li>
               </ul>
-              <p><strong>On-Screen Text:</strong> "Studio Teni · 14 Bishop Oluwole St, VI · Link in bio to book Saturday"</p>
+              <p><strong>On-Screen Text:</strong> "My business · 14 Bishop Oluwole St, VI · Link in bio to book Saturday"</p>
               <p><strong>Audio:</strong> Trending afrobeat instrumental (Asake - Active tempo).</p>
             </div>
           </div>
@@ -1846,7 +1806,7 @@ Crisp low taper fade at Studio Teni. ✨ Located at 14 Bishop Oluwole St, Victor
               <span class="record-badge">Ready to Post</span>
             </div>
             <div style="background:#F7F6F0; padding:12px; border-radius:10px; font-size:12.5px; line-height:1.5; font-style:italic;">
-              "Saturday chairs opening up at Studio Teni! ✂️✨<br>
+              "Saturday chairs opening up at My business! ✂️✨<br>
               • 11:30 AM · Dele (Haircut & Beard)<br>
               • 2:00 PM · Dele (Fade & Shave)<br><br>
               ₦2,000 deposit locks your slot. Tap to claim before they go: studioteni.vela.ng/book"

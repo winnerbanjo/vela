@@ -37,7 +37,7 @@ export const OnboardingTour: React.FC<OnboardingTourProps> = ({ onComplete }) =>
     {
       id: 'industry',
       title: 'Which industry are you in?',
-      description: 'Help us customize your Nile Booking experience',
+      description: 'Help us customize your Vela experience',
       content: (
         <div className="space-y-4 mt-6">
           {INDUSTRIES.map((industry) => (

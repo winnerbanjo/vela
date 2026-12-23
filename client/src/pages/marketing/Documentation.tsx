@@ -34,7 +34,7 @@ const DOC_SECTIONS = [
     steps: [
       {
         title: 'Create Your Account',
-        description: 'Sign up at nilebooking.co/register with your email and business name. You\'ll receive a verification email to activate your account.',
+        description: 'Sign up at myvela.ng/register with your email and business name. You\'ll receive a verification email to activate your account.',
       },
       {
         title: 'Barber/Merchant Verification',
@@ -65,7 +65,7 @@ const DOC_SECTIONS = [
       },
       {
         title: 'Payment Gateways',
-        description: 'Nile Booking integrates with Paystack and Flutterwave. Customers can pay via card, bank transfer, or mobile money. All payments are held in escrow until service completion.',
+        description: 'Vela integrates with Paystack and Flutterwave. Customers can pay via card, bank transfer, or mobile money. All payments are held in escrow until service completion.',
       },
       {
         title: 'Cloudinary Receipt Verification',
@@ -84,7 +84,7 @@ const DOC_SECTIONS = [
     steps: [
       {
         title: 'Your Free Subdomain',
-        description: 'Every Nile Booking account includes a free subdomain: [yourname].nilebooking.co. This is your professional website where customers can view services and book appointments.',
+        description: 'Every Vela account includes a free subdomain: [yourname].myvela.ng. This is your professional website where customers can view services and book appointments.',
       },
       {
         title: 'Customizing Your Subdomain',
@@ -92,7 +92,7 @@ const DOC_SECTIONS = [
       },
       {
         title: 'Sharing Your Website',
-        description: 'Share your [yourname].nilebooking.co link on social media, WhatsApp, business cards, or anywhere you want customers to book appointments.',
+        description: 'Share your [yourname].myvela.ng link on social media, WhatsApp, business cards, or anywhere you want customers to book appointments.',
       },
       {
         title: 'Custom Domain (Growth & Empire Plans)',
@@ -140,7 +140,7 @@ export const Documentation: React.FC = () => {
         <motion.div variants={fadeInUp} className="text-center mb-16">
           <BookOpen className="w-16 h-16 text-[#22c55e] mx-auto mb-6" strokeWidth={1.5} />
           <h1 className="text-5xl md:text-6xl font-black text-gray-900 mb-6 tracking-tighter" style={{ fontFamily: 'Inter, system-ui, -apple-system, sans-serif', fontWeight: 900 }}>
-            Nile Booking Documentation
+            Vela Documentation
           </h1>
           <p className="text-xl text-gray-600 font-light leading-relaxed">
             Everything you need to get started and grow your service business

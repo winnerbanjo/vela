@@ -1,5 +1,5 @@
 /**
- * Vela AI Interactive Engine (Design & Engineering Handoff)
+ * Vela Interactive Engine (Design & Engineering Handoff)
  * Clean, lightweight, and accessible navigation & accordion controls
  */
 

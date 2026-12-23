@@ -39,7 +39,7 @@ export const Blog: React.FC = () => {
             Insights for modern service businesses
           </h1>
           <p className="text-xl text-gray-600 font-light leading-relaxed">
-            The Nile Booking blog covers topics such as:
+            The Vela blog covers topics such as:
           </p>
         </motion.div>
 

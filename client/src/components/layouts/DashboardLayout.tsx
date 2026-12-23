@@ -32,51 +32,36 @@ interface TaskItem {
   updatedAt: string;
 }
 
-const DEFAULT_RECENT_TASKS: TaskItem[] = [
-  { id: 'task-amaka-quote', title: 'Amaka’s wedding quotation', category: 'Quotes', updatedAt: '10m ago' },
-  { id: 'task-fill-slots', title: 'Fill tomorrow’s open slots', category: 'Outreach', updatedAt: '1h ago' },
-  { id: 'task-friday-shoot', title: 'Friday shoot preparation', category: 'Shoot prep', updatedAt: '3h ago' },
-];
-
 export const DashboardLayout: React.FC = () => {
+  const { user, logout } = useAuth();
+  const taskStorageKey = `vela_recent_tasks:${user?._id || user?.email || 'anonymous'}`;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [websiteMenuOpen, setWebsiteMenuOpen] = useState(false);
   const [recentTasks, setRecentTasks] = useState<TaskItem[]>(() => {
     try {
-      const saved = localStorage.getItem('vela_recent_tasks');
+      const saved = localStorage.getItem(taskStorageKey);
       if (saved) return JSON.parse(saved);
     } catch (e) {
       // fallback
     }
-    return DEFAULT_RECENT_TASKS;
+    return [];
   });
 
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
-  const [pendingCount, setPendingCount] = useState(4);
-
-  useEffect(() => {
-    try {
-      const ws = JSON.parse(localStorage.getItem('vela.preview.workspace.v1') || '{}');
-      if (ws.conversations) {
-        setPendingCount(ws.conversations.filter((c: any) => c.status === 'needs_approval').length);
-      }
-    } catch (e) {}
-  }, [location]);
 
   // Listen for task changes
   useEffect(() => {
     const handleTaskUpdated = () => {
       try {
-        const saved = localStorage.getItem('vela_recent_tasks');
+        const saved = localStorage.getItem(taskStorageKey);
         if (saved) setRecentTasks(JSON.parse(saved));
       } catch (e) {}
     };
     window.addEventListener('vela_tasks_updated', handleTaskUpdated);
     return () => window.removeEventListener('vela_tasks_updated', handleTaskUpdated);
-  }, []);
+  }, [taskStorageKey]);
 
   const handleStartNewTask = () => {
     navigate('/dashboard?new=true');
@@ -118,7 +103,7 @@ export const DashboardLayout: React.FC = () => {
       >
         {/* Sidebar Header & Brand */}
         <div className="flex items-center justify-between h-14 px-4 border-b border-[#161817]/10 flex-shrink-0">
-          {(sidebarExpanded || sidebarOpen) && (
+          {(sidebarExpanded || sidebarOpen) && recentTasks.length > 0 && (
             <Link to="/dashboard" className="flex items-center gap-2">
               <VelaLogo size="sm" />
             </Link>
@@ -189,7 +174,6 @@ export const DashboardLayout: React.FC = () => {
             {(sidebarExpanded || sidebarOpen) && (
               <div className="flex items-center justify-between flex-1">
                 <span>Inbox</span>
-                <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[#161817] text-[#C5F36A] border border-[#C5F36A]/30">{pendingCount}</span>
               </div>
             )}
           </Link>
@@ -346,9 +330,9 @@ export const DashboardLayout: React.FC = () => {
             <div className="mb-2 px-1 flex items-center justify-between">
               <div className="min-w-0 pr-2">
                 <p className="text-xs font-semibold text-[#161817] truncate">
-                  {user?.businessName || user?.name || 'Studio Teni'}
+                  {user?.businessName || user?.name || 'My business'}
                 </p>
-                <p className="text-[10.5px] text-[#161817]/50 truncate">{user?.email || 'owner@example.com'}</p>
+                {user?.email && <p className="text-[10.5px] text-[#161817]/50 truncate">{user.email}</p>}
               </div>
               <a
                 href={getStorefrontUrl(user?.slug)}

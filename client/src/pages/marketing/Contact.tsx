@@ -87,11 +87,11 @@ export const Contact: React.FC = () => {
             Get in Touch
           </h2>
           <a
-            href="mailto:hello@nilebooking.com"
+            href="mailto:hello@vela.ng"
             className="inline-flex items-center gap-3 text-lg font-semibold text-[#22c55e] hover:text-[#16a34a] transition-colors"
           >
             <Mail className="w-5 h-5" />
-            hello@nilebooking.com
+            hello@vela.ng
           </a>
         </motion.div>
       </motion.div>

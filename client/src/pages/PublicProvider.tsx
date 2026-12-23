@@ -840,7 +840,7 @@ export const PublicProvider: React.FC<PublicProviderProps> = ({ slug: propSlug }
           {/* Subtle Faint Credit */}
           <div className="text-center pt-4 border-t border-zinc-100">
             <p className="text-[11px] text-zinc-400 font-normal tracking-wide">
-              Powered by Vela AI
+              Powered by Vela
             </p>
           </div>
 

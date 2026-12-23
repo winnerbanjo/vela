@@ -44,7 +44,7 @@ export const TermsOfService: React.FC = () => {
 
         <motion.div variants={fadeInUp} className={`${glassCardClass} p-12 md:p-16`}>
           <p className="text-lg text-gray-600 mb-6 font-light leading-relaxed">
-            The Terms of Service outline how Nile Booking works, user responsibilities, and platform guidelines.
+            The Terms of Service outline how Vela works, user responsibilities, and platform guidelines.
           </p>
           <p className="text-lg text-gray-600 font-light leading-relaxed">
             They exist to protect both service providers and customers and to ensure a fair, reliable system for everyone.

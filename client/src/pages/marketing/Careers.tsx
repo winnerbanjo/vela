@@ -55,11 +55,11 @@ export const Careers: React.FC = () => {
             We're currently hiring for roles in engineering, design, and product. Check back soon for specific openings, or reach out to us directly.
           </p>
           <a
-            href="mailto:careers@nilebooking.com"
+            href="mailto:careers@vela.ng"
             className="inline-flex items-center gap-2 text-lg font-semibold text-[#22c55e] hover:text-[#16a34a] transition-colors"
           >
             <Mail className="w-5 h-5" />
-            careers@nilebooking.com
+            careers@vela.ng
           </a>
         </motion.div>
 

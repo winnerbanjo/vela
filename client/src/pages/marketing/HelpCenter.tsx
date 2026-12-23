@@ -50,11 +50,11 @@ export const HelpCenter: React.FC = () => {
             If you need more help, our support team is always available to assist you.
           </p>
           <a
-            href="mailto:support@nilebooking.com"
+            href="mailto:support@vela.ng"
             className="inline-flex items-center gap-3 text-lg font-semibold text-[#22c55e] hover:text-[#16a34a] transition-colors"
           >
             <Mail className="w-5 h-5" />
-            support@nilebooking.com
+            support@vela.ng
           </a>
         </motion.div>
 

@@ -89,11 +89,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
       <aside className="hidden md:flex flex-col w-64 bg-zinc-950 border-r border-zinc-900 fixed h-full z-20">
         <div className="p-5 flex flex-col gap-1 border-b border-white/5">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-8 h-8 bg-[#C5F36A] rounded-lg flex items-center justify-center text-[#161817] font-black tracking-tighter text-sm font-mono">
-              AI
-            </div>
             <div>
-              <h1 className="text-sm font-bold tracking-tight text-white">Vela AI</h1>
+              <h1 className="text-sm font-bold tracking-tight text-white">Vela</h1>
               <div className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#C5F36A] shadow-[0_0_8px_rgba(197,243,106,0.8)]"></span>
                 <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-semibold">Master Admin</p>
@@ -171,7 +168,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
               <X className="w-5 h-5" />
             </button>
             <div className="p-5 flex items-center gap-3 border-b border-white/5">
-              <div className="w-8 h-8 bg-[#C5F36A] rounded-lg flex items-center justify-center text-[#161817] font-black text-sm font-mono">AI</div>
               <h1 className="text-sm font-bold text-white tracking-tight">Vela Admin</h1>
             </div>
             <nav className="flex-1 py-4 px-3 space-y-6 overflow-y-auto">

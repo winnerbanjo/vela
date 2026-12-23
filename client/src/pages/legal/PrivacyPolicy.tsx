@@ -9,14 +9,14 @@ export const PrivacyPolicy: React.FC = () => {
         <div className="border-b border-zinc-200 pb-6 space-y-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Legal Document</span>
           <h1 className="text-3xl font-bold tracking-tight text-zinc-900">Privacy Policy</h1>
-          <p className="text-xs text-zinc-500 font-mono">Last Updated: July 2026 • Nile Booking Technologies Inc.</p>
+          <p className="text-xs text-zinc-500 font-mono">Last Updated: July 2026 • Vela Technologies</p>
         </div>
 
         <div className="prose prose-zinc max-w-none text-xs sm:text-sm text-zinc-700 leading-relaxed space-y-6">
           <section className="space-y-2">
             <h2 className="text-base font-bold text-zinc-900">1. Overview & Commitment</h2>
             <p>
-              Nile Booking Technologies Inc. ("Nile Booking", "we", "us", or "our") respects your privacy and is committed to protecting your personal data. This Privacy Policy describes how we collect, use, process, and disclose your information across our website, mobile dashboard, and website booking services.
+              Vela Technologies ("Vela", "we", "us", or "our") respects your privacy and is committed to protecting your personal data. This Privacy Policy describes how we collect, use, process, and disclose your information across our website, mobile dashboard, and website booking services.
             </p>
           </section>
 
@@ -53,8 +53,8 @@ export const PrivacyPolicy: React.FC = () => {
         </div>
 
         <div className="pt-6 border-t border-zinc-200 flex justify-between items-center text-xs">
-          <Link to="/" className="text-zinc-900 font-semibold hover:underline">← Back to Nile Booking</Link>
-          <span className="text-zinc-400">© 2026 Nile Booking Technologies Inc.</span>
+          <Link to="/" className="text-zinc-900 font-semibold hover:underline">← Back to Vela</Link>
+          <span className="text-zinc-400">© 2026 Vela Technologies</span>
         </div>
 
       </div>

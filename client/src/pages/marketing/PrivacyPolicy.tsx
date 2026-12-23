@@ -47,13 +47,13 @@ export const PrivacyPolicy: React.FC = () => {
             Transparency and trust
           </h2>
           <p className="text-lg text-gray-600 mb-6 font-light leading-relaxed">
-            We believe trust starts with clarity. Our legal documents explain how Nile Booking operates, how data is handled, and what users can expect from the platform.
+            We believe trust starts with clarity. Our legal documents explain how Vela operates, how data is handled, and what users can expect from the platform.
           </p>
           <p className="text-lg text-gray-600 mb-6 font-light leading-relaxed">
             We collect only what is necessary to operate the platform and improve your experience.
           </p>
           <p className="text-lg text-gray-600 font-light leading-relaxed">
-            Your data is never sold, misused, or accessed without reason. Privacy and security are core to how Nile Booking is built.
+            Your data is never sold, misused, or accessed without reason. Privacy and security are core to how Vela is built.
           </p>
         </motion.div>
 

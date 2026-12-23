@@ -68,7 +68,7 @@ export const Solutions: React.FC = () => {
             Designed for Every Service Business
           </h1>
           <p className="text-sm sm:text-base text-zinc-600 font-normal leading-relaxed">
-            Whether you sell appointments, expertise, or creative services, Nile Booking provides a trusted home for your business.
+            Whether you sell appointments, expertise, or creative services, Vela provides a trusted home for your business.
           </p>
         </motion.div>
 

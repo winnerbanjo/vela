@@ -82,7 +82,7 @@ export const Marketing: React.FC = () => {
             </div>
             <div className="p-3.5 bg-zinc-50 border border-zinc-200/60 rounded-lg text-xs">
               <p className="font-semibold text-zinc-900 mb-1">Instagram Bio Link</p>
-              <p className="text-zinc-500 leading-relaxed font-normal">Add your `.nilebooking.co` link directly to your bio so followers can book 24/7.</p>
+              <p className="text-zinc-500 leading-relaxed font-normal">Add your `.myvela.ng` link directly to your bio so followers can book 24/7.</p>
             </div>
             <div className="p-3.5 bg-zinc-50 border border-zinc-200/60 rounded-lg text-xs">
               <p className="font-semibold text-zinc-900 mb-1">QR Code Display</p>

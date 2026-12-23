@@ -42,13 +42,13 @@ export const About: React.FC = () => {
           </h1>
           <div className="prose prose-lg max-w-none">
             <p className="text-xl text-gray-600 mb-6 font-light leading-relaxed">
-              Nile Booking was born in Lagos, Nigeria | specifically in Ipaja, where we saw firsthand the challenges service providers face every day. From barbershops to salons, fitness trainers to consultants, talented entrepreneurs were struggling with manual booking systems, payment delays, and fragmented client communication.
+              Vela was born in Lagos, Nigeria | specifically in Ipaja, where we saw firsthand the challenges service providers face every day. From barbershops to salons, fitness trainers to consultants, talented entrepreneurs were struggling with manual booking systems, payment delays, and fragmented client communication.
             </p>
             <p className="text-lg text-gray-600 mb-6 font-light leading-relaxed">
               Our mission is simple: empower the next 100,000 African entrepreneurs to build sustainable service businesses using technology that feels human, not robotic.
             </p>
             <p className="text-lg text-gray-600 font-light leading-relaxed">
-              Today, Nile Booking operates from Lagos to Sheridan, Wyoming, serving entrepreneurs across Nigeria and beyond. We're building the infrastructure that makes it easy for service providers to focus on what they do best | delivering exceptional experiences to their clients.
+              Today, Vela operates from Lagos to Sheridan, Wyoming, serving entrepreneurs across Nigeria and beyond. We're building the infrastructure that makes it easy for service providers to focus on what they do best | delivering exceptional experiences to their clients.
             </p>
           </div>
         </motion.div>
@@ -65,7 +65,7 @@ export const About: React.FC = () => {
             By 2026, we aim to empower 100,000 service providers across Africa. Every barber, stylist, trainer, consultant, and creative professional deserves access to tools that help them grow their business, not complicate it.
           </p>
           <p className="text-lg text-gray-600 font-light leading-relaxed">
-            We believe technology should remove friction, not create it. That's why Nile Booking is built around real workflows | the way service providers actually work, not how engineers think they should work.
+            We believe technology should remove friction, not create it. That's why Vela is built around real workflows | the way service providers actually work, not how engineers think they should work.
           </p>
         </motion.div>
 
@@ -78,10 +78,10 @@ export const About: React.FC = () => {
             </h2>
           </div>
           <p className="text-lg text-gray-600 mb-6 font-light leading-relaxed">
-            Nile Booking isn't built in a Silicon Valley bubble. It's built by people who understand the daily realities of running a service business in Lagos, Abuja, Port Harcourt, and cities across Africa.
+            Vela isn't built in a Silicon Valley bubble. It's built by people who understand the daily realities of running a service business in Lagos, Abuja, Port Harcourt, and cities across Africa.
           </p>
           <p className="text-lg text-gray-600 font-light leading-relaxed">
-            We've talked to hundreds of barbers, stylists, trainers, and consultants. We've seen their WhatsApp message threads, their paper calendars, their cash-only transactions. Nile Booking exists to replace all of that with something better | something that actually works.
+            We've talked to hundreds of barbers, stylists, trainers, and consultants. We've seen their WhatsApp message threads, their paper calendars, their cash-only transactions. Vela exists to replace all of that with something better | something that actually works.
           </p>
         </motion.div>
 

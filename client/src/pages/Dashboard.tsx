@@ -54,6 +54,8 @@ interface ActiveTask {
 
 export const Dashboard: React.FC = () => {
   const { user } = useAuth();
+  const taskStorageKey = `vela_agent_tasks:${user?._id || user?.email || 'anonymous'}`;
+  const recentTaskStorageKey = `vela_recent_tasks:${user?._id || user?.email || 'anonymous'}`;
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -72,15 +74,6 @@ export const Dashboard: React.FC = () => {
   const [copiedTikTok, setCopiedTikTok] = useState(false);
   const [showVideoBriefModal, setShowVideoBriefModal] = useState(false);
   const [showStatusOfferModal, setShowStatusOfferModal] = useState(false);
-  const [inboxMode, setInboxMode] = useState<'draft' | 'routine' | 'manual'>('draft');
-  const [chukaStatus, setChukaStatus] = useState<'needs_approval' | 'approved' | 'manual'>('needs_approval');
-  const [babatundeStatus, setBabatundeStatus] = useState<'needs_approval' | 'approved'>('needs_approval');
-  const [keneStatus, setKeneStatus] = useState<'needs_approval' | 'approved'>('needs_approval');
-  const [tayoStatus, setTayoStatus] = useState<'needs_approval' | 'approved'>('needs_approval');
-  const pendingInboxCount = (chukaStatus === 'needs_approval' ? 1 : 0) +
-                            (babatundeStatus === 'needs_approval' ? 1 : 0) +
-                            (keneStatus === 'needs_approval' ? 1 : 0) +
-                            (tayoStatus === 'needs_approval' ? 1 : 0) + 1; // Horizon Capital quote
   const isInboxOpen = searchParams.get('inbox') === 'open';
 
   // Active conversation state
@@ -88,7 +81,7 @@ export const Dashboard: React.FC = () => {
     const taskId = searchParams.get('task');
     if (taskId) {
       try {
-        const savedTasks = localStorage.getItem('vela_agent_tasks');
+        const savedTasks = localStorage.getItem(taskStorageKey);
         if (savedTasks) {
           const parsed: ActiveTask[] = JSON.parse(savedTasks);
           const found = parsed.find(t => t.id === taskId);
@@ -140,7 +133,7 @@ export const Dashboard: React.FC = () => {
   // Save tasks to localStorage and update Recent Tasks in sidebar
   const persistTask = (task: ActiveTask) => {
     try {
-      const savedTasks = localStorage.getItem('vela_agent_tasks');
+      const savedTasks = localStorage.getItem(taskStorageKey);
       let tasksList: ActiveTask[] = savedTasks ? JSON.parse(savedTasks) : [];
       const existingIndex = tasksList.findIndex(t => t.id === task.id);
       if (existingIndex >= 0) {
@@ -148,7 +141,7 @@ export const Dashboard: React.FC = () => {
       } else {
         tasksList.unshift(task);
       }
-      localStorage.setItem('vela_agent_tasks', JSON.stringify(tasksList));
+      localStorage.setItem(taskStorageKey, JSON.stringify(tasksList));
 
       // Update recent tasks metadata for sidebar
       const recentList = tasksList.slice(0, 6).map(t => ({
@@ -157,7 +150,7 @@ export const Dashboard: React.FC = () => {
         category: t.category,
         updatedAt: t.updatedAt
       }));
-      localStorage.setItem('vela_recent_tasks', JSON.stringify(recentList));
+      localStorage.setItem(recentTaskStorageKey, JSON.stringify(recentList));
       window.dispatchEvent(new CustomEvent('vela_tasks_updated'));
     } catch (e) {
       console.error('Failed to persist task', e);
@@ -166,7 +159,7 @@ export const Dashboard: React.FC = () => {
 
   const loadTaskById = (taskId: string) => {
     try {
-      const savedTasks = localStorage.getItem('vela_agent_tasks');
+      const savedTasks = localStorage.getItem(taskStorageKey);
       if (savedTasks) {
         const parsed: ActiveTask[] = JSON.parse(savedTasks);
         const found = parsed.find(t => t.id === taskId);
@@ -827,7 +820,6 @@ export const Dashboard: React.FC = () => {
                 </div>
                 <h1 className="text-2xl font-bold text-[#161817] flex items-center gap-2.5">
                   <span>Manage my inbox</span>
-                  <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-[#161817] text-[#C5F36A]">{pendingInboxCount} pending</span>
                 </h1>
               </div>
               <button
@@ -838,250 +830,11 @@ export const Dashboard: React.FC = () => {
               </button>
             </div>
 
-            {/* Connected Channels & Mode Selector Bar */}
-            <div className="bg-[#f4f4f1] rounded-2xl p-4 mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border border-[#161817]/10">
-              <div>
-                <div className="text-xs font-bold text-[#161817] mb-1">Connected Channels:</div>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <span className="px-2.5 py-0.5 rounded-md bg-[#e7f7ed] text-[#15803d] font-semibold">● WhatsApp (+234 803 123 4567)</span>
-                  <span className="px-2.5 py-0.5 rounded-md bg-[#eff6ff] text-[#1d4ed8] font-semibold">● Email (hello@studioteni.ng)</span>
-                  <span className="px-2.5 py-0.5 rounded-md bg-[#fdf2f8] text-[#be185d] font-semibold">● Instagram (@studioteni_ng)</span>
-                  <span className="px-2.5 py-0.5 rounded-md bg-[#f1f5f9] text-[#0f172a] font-semibold">● TikTok (@studioteni)</span>
-                  <Link to="/dashboard/settings" className="text-xs text-[#285731] font-semibold underline self-center ml-1">Settings → Channels</Link>
-                </div>
-              </div>
-              <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-[#161817]/10">
-                <button
-                  onClick={() => setInboxMode('draft')}
-                  className={cn('px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors', inboxMode === 'draft' ? 'bg-[#161817] text-[#F7F6F0]' : 'text-[#161817]/70 hover:text-[#161817]')}
-                >
-                  Draft for me
-                </button>
-                <button
-                  onClick={() => setInboxMode('routine')}
-                  className={cn('px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors', inboxMode === 'routine' ? 'bg-[#161817] text-[#F7F6F0]' : 'text-[#161817]/70 hover:text-[#161817]')}
-                >
-                  Reply to routine
-                </button>
-                <button
-                  onClick={() => setInboxMode('manual')}
-                  className={cn('px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors', inboxMode === 'manual' ? 'bg-[#161817] text-[#F7F6F0]' : 'text-[#161817]/70 hover:text-[#161817]')}
-                >
-                  I'll handle this
-                </button>
-              </div>
-            </div>
-
-            {/* Conversations List */}
-            <div className="space-y-4">
-              {/* 1. Chuka on WhatsApp */}
-              <div className="bg-white border border-[#161817]/15 rounded-2xl p-5 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#161817]">
-                    <span className="px-2 py-0.5 rounded bg-[#e7f7ed] text-[#15803d]">WhatsApp</span>
-                    <span>Chuka Nnamdi</span>
-                    <span className="text-[11px] text-[#161817]/40 font-normal">· Just now</span>
-                  </div>
-                  <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full', chukaStatus === 'approved' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
-                    {chukaStatus === 'approved' ? '✓ Reserved 4:15 PM' : chukaStatus === 'manual' ? 'Owner handling' : 'Needs approval'}
-                  </span>
-                </div>
-                <div className="bg-[#f7f6f0] border-l-2 border-[#161817] p-3 rounded-r-xl text-xs sm:text-sm text-[#161817]">
-                  “Boss, can I come around 4 for haircut and beard? How much?”
-                </div>
-                <div className="text-xs text-[#161817]/60">
-                  <strong>Vela Context:</strong> First-time client · Chair 1 (Dele) has opening at 4:15 PM · Service: Haircut &amp; Beard (₦10,000)
-                </div>
-                <div className="p-3 bg-[#fafaf8] border border-dashed border-[#161817]/20 rounded-xl space-y-1">
-                  <div className="text-[10px] font-bold text-[#161817]/50 uppercase tracking-wider font-mono">Vela Prepared Draft Reply</div>
-                  <p className="text-xs text-[#161817]">“Haircut and beard is ₦10,000. Dele is available at 4:15 today at our shop. Would that work for you?”</p>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {chukaStatus === 'approved' ? (
-                    <div className="text-xs font-semibold text-[#16a34a] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>WhatsApp reply sent · Appointment confirmed for 4:15 PM with Dele</span>
-                    </div>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => setChukaStatus('approved')}
-                        className="px-4 py-2 bg-[#161817] text-[#F7F6F0] rounded-xl text-xs font-semibold hover:bg-[#282b29] flex items-center gap-1.5"
-                      >
-                        <Send className="w-3.5 h-3.5 text-[#C5F36A]" />
-                        <span>Approve &amp; send WhatsApp</span>
-                      </button>
-                      <button
-                        onClick={() => setChukaStatus('manual')}
-                        className="px-3 py-2 bg-white border border-[#161817]/15 rounded-xl text-xs font-semibold text-[#161817] hover:bg-[#161817]/5"
-                      >
-                        I'll handle this
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* 2. Horizon Capital on Email */}
-              <div className="bg-white border border-[#161817]/15 rounded-2xl p-5 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#161817]">
-                    <span className="px-2 py-0.5 rounded bg-[#eff6ff] text-[#1d4ed8]">Email</span>
-                    <span>Kemi Adeleke (HR · Horizon Capital)</span>
-                    <span className="text-[11px] text-[#161817]/40 font-normal">· 28m ago</span>
-                  </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Quotation ready</span>
-                </div>
-                <div className="bg-[#f7f6f0] border-l-2 border-[#161817] p-3 rounded-r-xl text-xs sm:text-sm text-[#161817]">
-                  “We need headshots for 18 staff at our Victoria Island office. Can you send a quote?”
-                </div>
-                <div className="text-xs text-[#161817]/60">
-                  <strong>Vela Context:</strong> Corporate enquiry · 18 staff on-location · Package: ₦350,000 (40% deposit)
-                </div>
-                <div className="p-3 bg-[#fafaf8] border border-dashed border-[#161817]/20 rounded-xl space-y-1">
-                  <div className="text-[10px] font-bold text-[#161817]/50 uppercase tracking-wider font-mono">Prepared Quotation Email</div>
-                  <p className="text-xs text-[#161817]">“Hello Kemi, attached is Quotation #VQ-2026-112 for 18 executive staff headshots on-location (₦350,000 total · ₦140,000 deposit to secure Thursday 3 Dec).”</p>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <button
-                    onClick={startCorporateQuoteTask}
-                    className="px-4 py-2 bg-[#161817] text-[#F7F6F0] rounded-xl text-xs font-semibold hover:bg-[#282b29] flex items-center gap-1.5"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#C5F36A]" />
-                    <span>Review quotation</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 3. Ada on WhatsApp */}
-              <div className="bg-white border border-[#161817]/15 rounded-2xl p-5 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#161817]">
-                    <span className="px-2 py-0.5 rounded bg-[#e7f7ed] text-[#15803d]">WhatsApp</span>
-                    <span>Adaeze Obi</span>
-                    <span className="text-[11px] text-[#161817]/40 font-normal">· 1h ago</span>
-                  </div>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800">Routine rule · Auto-replied</span>
-                </div>
-                <div className="bg-[#f7f6f0] border-l-2 border-[#161817] p-3 rounded-r-xl text-xs sm:text-sm text-[#161817]">
-                  “What time do you close on Friday and where are you located?”
-                </div>
-                <div className="p-3 bg-[#fafaf8] border border-[#161817]/10 rounded-xl space-y-1">
-                  <div className="text-[10px] font-bold text-[#16a34a] uppercase tracking-wider font-mono">Vela Auto-Reply Sent</div>
-                  <p className="text-xs text-[#161817]">“We’re open until 7:00 PM on Friday! Studio Teni is located at 14 Bishop Oluwole St, Victoria Island. You can view open slots and book here: studioteni.vela.ng/book”</p>
-                </div>
-              </div>
-
-              {/* 4. Babatunde on WhatsApp */}
-              <div className="bg-white border border-[#161817]/15 rounded-2xl p-5 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#161817]">
-                    <span className="px-2 py-0.5 rounded bg-[#e7f7ed] text-[#15803d]">WhatsApp</span>
-                    <span>Babatunde Ojo</span>
-                    <span className="text-[11px] text-[#161817]/40 font-normal">· 2h ago</span>
-                  </div>
-                  <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full', babatundeStatus === 'approved' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
-                    {babatundeStatus === 'approved' ? '✓ Shifted to 2:30 PM' : 'Reschedule request'}
-                  </span>
-                </div>
-                <div className="bg-[#f7f6f0] border-l-2 border-[#161817] p-3 rounded-r-xl text-xs sm:text-sm text-[#161817]">
-                  “I'm stuck in traffic on Third Mainland, can we shift my 1:00 PM to 2:30 PM?”
-                </div>
-                <div className="p-3 bg-[#fafaf8] border border-dashed border-[#161817]/20 rounded-xl space-y-1">
-                  <div className="text-[10px] font-bold text-[#161817]/50 uppercase tracking-wider font-mono">Vela Prepared Reply</div>
-                  <p className="text-xs text-[#161817]">“No problem Babatunde! Dele's 2:30 PM slot was free so we've shifted your appointment to 2:30 PM today. Drive safe, see you soon.”</p>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {babatundeStatus === 'approved' ? (
-                    <div className="text-xs font-semibold text-[#16a34a] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Slot shifted to 2:30 PM and WhatsApp confirmation sent</span>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setBabatundeStatus('approved')}
-                      className="px-4 py-2 bg-[#161817] text-[#F7F6F0] rounded-xl text-xs font-semibold hover:bg-[#282b29] flex items-center gap-1.5"
-                    >
-                      <Check className="w-3.5 h-3.5 text-[#C5F36A]" />
-                      <span>Confirm shift &amp; reply</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* 5. @kene_o on Instagram DM */}
-              <div className="bg-white border border-[#161817]/15 rounded-2xl p-5 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#161817]">
-                    <span className="px-2 py-0.5 rounded bg-[#fdf2f8] text-[#be185d]">Instagram</span>
-                    <span>@kene_o (Kenechukwu)</span>
-                    <span className="text-[11px] text-[#161817]/40 font-normal">· 45m ago</span>
-                  </div>
-                  <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full', keneStatus === 'approved' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
-                    {keneStatus === 'approved' ? '✓ Reply sent' : 'Needs approval'}
-                  </span>
-                </div>
-                <div className="bg-[#f7f6f0] border-l-2 border-[#161817] p-3 rounded-r-xl text-xs sm:text-sm text-[#161817]">
-                  “Do you take walk-ins in Yaba or VI? I need a clean taper this evening.”
-                </div>
-                <div className="p-3 bg-[#fafaf8] border border-dashed border-[#161817]/20 rounded-xl space-y-1">
-                  <div className="text-[10px] font-bold text-[#161817]/50 uppercase tracking-wider font-mono">Vela Prepared Draft Reply</div>
-                  <p className="text-xs text-[#161817]">“Hey Kene! We're located at 14 Bishop Oluwole St, Victoria Island. Dele has an opening at 5:30 PM today! You can lock it in here: studioteni.vela.ng/book”</p>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {keneStatus === 'approved' ? (
-                    <div className="text-xs font-semibold text-[#16a34a] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Instagram DM sent with Victoria Island studio location and booking link</span>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setKeneStatus('approved')}
-                      className="px-4 py-2 bg-[#161817] text-[#F7F6F0] rounded-xl text-xs font-semibold hover:bg-[#282b29] flex items-center gap-1.5"
-                    >
-                      <Send className="w-3.5 h-3.5 text-[#C5F36A]" />
-                      <span>Approve &amp; send Instagram DM</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* 6. @tayo_cuts on TikTok Messages */}
-              <div className="bg-white border border-[#161817]/15 rounded-2xl p-5 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#161817]">
-                    <span className="px-2 py-0.5 rounded bg-[#f1f5f9] text-[#0f172a]">TikTok</span>
-                    <span>@tayo_cuts</span>
-                    <span className="text-[11px] text-[#161817]/40 font-normal">· 1h ago</span>
-                  </div>
-                  <span className={cn('text-[11px] font-bold px-2 py-0.5 rounded-full', tayoStatus === 'approved' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}>
-                    {tayoStatus === 'approved' ? '✓ Reply sent' : 'Needs approval'}
-                  </span>
-                </div>
-                <div className="bg-[#f7f6f0] border-l-2 border-[#161817] p-3 rounded-r-xl text-xs sm:text-sm text-[#161817]">
-                  “Drop address abeg! How much for the taper in the video?”
-                </div>
-                <div className="p-3 bg-[#fafaf8] border border-dashed border-[#161817]/20 rounded-xl space-y-1">
-                  <div className="text-[10px] font-bold text-[#161817]/50 uppercase tracking-wider font-mono">Vela Prepared Reply</div>
-                  <p className="text-xs text-[#161817]">“Studio Teni is at 14 Bishop Oluwole St, Victoria Island. Executive Low Taper is ₦8,000. Book here with ₦2k deposit: studioteni.vela.ng/book”</p>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {tayoStatus === 'approved' ? (
-                    <div className="text-xs font-semibold text-[#16a34a] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>TikTok message sent with address and service price</span>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setTayoStatus('approved')}
-                      className="px-4 py-2 bg-[#161817] text-[#F7F6F0] rounded-xl text-xs font-semibold hover:bg-[#282b29] flex items-center gap-1.5"
-                    >
-                      <Send className="w-3.5 h-3.5 text-[#C5F36A]" />
-                      <span>Approve &amp; send TikTok reply</span>
-                    </button>
-                  )}
-                </div>
-              </div>
+            <div className="flex-1 flex flex-col items-center justify-center text-center py-20 px-6 rounded-2xl border border-dashed border-[#161817]/15 bg-white/50">
+              <MessageSquare className="w-8 h-8 text-[#161817]/35 mb-4" />
+              <h2 className="text-base font-semibold text-[#161817]">Your inbox is empty</h2>
+              <p className="mt-2 max-w-sm text-sm text-[#161817]/55">New client conversations will appear here after you connect a channel.</p>
+              <Link to="/dashboard/settings" className="mt-5 text-sm font-semibold text-[#161817] underline underline-offset-4">Connect a channel</Link>
             </div>
           </div>
         ) : (
@@ -1131,53 +884,6 @@ export const Dashboard: React.FC = () => {
             </h1>
           </div>
 
-          {/* Two Main Action Buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-            <button
-              onClick={startFindCustomersTask}
-              className="p-4 rounded-2xl bg-[#F7F6F0] border border-[#161817]/15 hover:bg-white hover:border-[#161817] hover:shadow-sm transition-all text-left flex flex-col gap-1.5 group"
-            >
-              <div className="flex items-center justify-between">
-                <span className="w-8 h-8 rounded-lg bg-[#C5F36A] border border-[#161817]/20 flex items-center justify-center text-[#161817]">
-                  <Sparkles className="w-4 h-4" />
-                </span>
-                <span className="text-[10px] font-bold text-[#161817]/50 uppercase tracking-wider font-mono">
-                  Demand generation
-                </span>
-              </div>
-              <div className="font-bold text-sm text-[#161817] group-hover:text-black">
-                Find me customers
-              </div>
-              <div className="text-xs text-[#161817]/65">
-                Fill Saturday’s 3 openings or attract new clients
-              </div>
-            </button>
-
-            <button
-              onClick={() => navigate('/dashboard?inbox=open')}
-              className="p-4 rounded-2xl bg-[#F7F6F0] border border-[#161817]/15 hover:bg-white hover:border-[#161817] hover:shadow-sm transition-all text-left flex flex-col gap-1.5 group"
-            >
-              <div className="flex items-center justify-between">
-                <span className="w-8 h-8 rounded-lg bg-white border border-[#161817]/15 flex items-center justify-center text-[#161817]">
-                  <MessageSquare className="w-4 h-4" />
-                </span>
-                <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-[#161817] text-[#C5F36A]">
-                  {pendingInboxCount} pending
-                </span>
-              </div>
-              <div className="font-bold text-sm text-[#161817] group-hover:text-black">
-                Manage my inbox · {pendingInboxCount}
-              </div>
-              <div className="text-xs text-[#161817]/65">
-                Turn incoming WhatsApp & email leads into paid bookings
-              </div>
-            </button>
-          </div>
-
-          <div className="text-xs text-[#161817]/55 italic mb-2">
-            Or give Vela an instruction…
-          </div>
-
           {/* Large Prompt Input Box */}
           <div className="relative bg-white border border-[#161817]/15 rounded-2xl shadow-sm focus-within:border-[#161817] focus-within:ring-2 focus-within:ring-[#161817]/10 transition-all p-3 sm:p-4 mb-6">
             <textarea
@@ -1201,58 +907,6 @@ export const Dashboard: React.FC = () => {
                 aria-label="Send instruction"
               >
                 <ArrowUp className="w-4 h-4 stroke-[2.5]" />
-              </button>
-            </div>
-          </div>
-
-          {/* Needs Your Decision List */}
-          <div className="space-y-2 mb-6">
-            <p className="text-[11px] font-bold text-[#161817]/50 uppercase tracking-wider font-mono">
-              Needs your decision
-            </p>
-
-            <div className="bg-white border border-[#161817]/10 rounded-2xl p-3.5 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
-              <div>
-                <p className="text-xs sm:text-[13.5px] text-[#161817] font-normal leading-snug">
-                  <strong>Two past clients asked about Saturday.</strong> Vela has prepared follow-ups.
-                </p>
-                <p className="text-[11.5px] text-[#161817]/55 mt-0.5">Tunde (11:30 AM) & Femi (2:00 PM) · WhatsApp drafts ready</p>
-              </div>
-              <button
-                onClick={startFillOpeningsTask}
-                className="px-3.5 py-1.5 bg-[#161817] hover:bg-[#282b29] text-[#F7F6F0] rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0"
-              >
-                Review messages
-              </button>
-            </div>
-
-            <div className="bg-white border border-[#161817]/10 rounded-2xl p-3.5 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
-              <div>
-                <p className="text-xs sm:text-[13.5px] text-[#161817] font-normal leading-snug">
-                  <strong>A company wants headshots for 18 staff.</strong> The quotation is ready.
-                </p>
-                <p className="text-[11.5px] text-[#161817]/55 mt-0.5">Horizon Capital · Victoria Island office · ₦350,000 package</p>
-              </div>
-              <button
-                onClick={startCorporateQuoteTask}
-                className="px-3.5 py-1.5 bg-[#161817] hover:bg-[#282b29] text-[#F7F6F0] rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0"
-              >
-                Review quote
-              </button>
-            </div>
-
-            <div className="bg-white border border-[#161817]/10 rounded-2xl p-3.5 sm:px-4 sm:py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
-              <div>
-                <p className="text-xs sm:text-[13.5px] text-[#161817] font-normal leading-snug">
-                  <strong>Three people asked where your shop is on the same TikTok.</strong> Vela drafted a caption with your location and booking link.
-                </p>
-                <p className="text-[11.5px] text-[#161817]/55 mt-0.5">Low-taper transformation video · 3 comments without address</p>
-              </div>
-              <button
-                onClick={() => setShowTikTokModal(true)}
-                className="px-3.5 py-1.5 bg-white border border-[#161817]/15 hover:bg-[#161817]/5 text-[#161817] rounded-xl text-xs font-semibold whitespace-nowrap transition-colors flex-shrink-0"
-              >
-                View suggestion
               </button>
             </div>
           </div>

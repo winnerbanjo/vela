@@ -223,7 +223,7 @@ export const Login: React.FC = () => {
                   type="email"
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
-                  placeholder="alex@nilebooking.co"
+                  placeholder="alex@example.com"
                   className="h-9 text-xs border-zinc-300 rounded-lg"
                   required
                 />

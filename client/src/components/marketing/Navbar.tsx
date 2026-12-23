@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Menu, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { NileLogo } from '../ui/NileLogo';
 
 export const Navbar: React.FC = () => {
   const [scrolled, setScrolled] = useState(false);

@@ -459,7 +459,7 @@ export const CustomDomains: React.FC = () => {
                 </div>
                 <p className="text-zinc-500 font-normal">Add these DNS records at your domain registrar (Namecheap/GoDaddy):</p>
                 <div className="bg-white border border-zinc-200 p-2.5 rounded font-mono text-[11px] space-y-1">
-                  <div>CNAME Record: www &rarr; nilebooking.co</div>
+                  <div>CNAME Record: www &rarr; myvela.ng</div>
                   <div>A Record: @ &rarr; 76.76.21.21</div>
                 </div>
               </div>

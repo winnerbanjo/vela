@@ -59,7 +59,7 @@ export const HowItWorks: React.FC = () => {
             Simple 4-Step Process
           </span>
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-zinc-900">
-            How Nile Booking Works
+            How Vela Works
           </h1>
           <p className="text-sm text-zinc-600 font-normal leading-relaxed">
             Stop answering endless availability messages. Give your clients a fast, direct booking portal.

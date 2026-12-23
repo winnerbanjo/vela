@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { authApi, serviceApi } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
-import { NileLogo } from '../components/ui/NileLogo';
+import { VelaLogo } from '../components/ui/VelaLogo';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -223,7 +223,7 @@ export const VerifyOtp: React.FC = () => {
     return (
       <div className="min-h-screen bg-gray-50/50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 text-zinc-900">
         <div className="sm:mx-auto sm:w-full sm:max-w-md text-center space-y-4">
-          <div className="flex justify-center"><NileLogo size="lg" /></div>
+          <div className="flex justify-center"><VelaLogo size="lg" /></div>
           <h2 className="text-2xl font-bold tracking-tight text-zinc-900">Verify Your Email</h2>
           <p className="text-xs text-zinc-500 font-normal max-w-xs mx-auto">
             Enter the 6-digit verification code we sent to your email
@@ -316,7 +316,7 @@ export const VerifyOtp: React.FC = () => {
                 Your website is ready 🎉
               </h2>
               <p className="text-sm text-zinc-500 leading-relaxed max-w-sm mx-auto">
-                Your Nile Booking website has been created successfully. You can start sharing your link after adding your services and availability.
+                Your Vela website has been created successfully. You can start sharing your link after adding your services and availability.
               </p>
             </div>
 

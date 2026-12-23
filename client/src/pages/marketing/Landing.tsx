@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { NileLogo } from '@/components/ui/NileLogo';
+import { VelaLogo } from '@/components/ui/VelaLogo';
 import { Footer } from '@/components/marketing/Footer';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -106,7 +106,7 @@ export const Landing: React.FC = () => {
     },
     {
       q: 'Can I manage my business on mobile?',
-      a: 'Yes. Your Nile Booking dashboard works seamlessly across mobile, tablet, and desktop devices.',
+      a: 'Yes. Your Vela dashboard works seamlessly across mobile, tablet, and desktop devices.',
     },
     {
       q: 'Can I change plans later?',
@@ -126,7 +126,7 @@ export const Landing: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           
           <Link to="/" className="flex items-center">
-            <NileLogo size="md" />
+            <VelaLogo size="md" />
           </Link>
 
           <nav className="hidden md:flex items-center gap-8 text-xs font-medium text-zinc-600">
@@ -283,7 +283,7 @@ export const Landing: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             
             {[
-              { icon: Globe, title: 'A home for your business', desc: 'A beautiful website is no longer optional. Every Nile Booking website is fast, mobile-ready and designed to turn visitors into bookings.' },
+              { icon: Globe, title: 'A home for your business', desc: 'A beautiful website is no longer optional. Every Vela website is fast, mobile-ready and designed to turn visitors into bookings.' },
               { icon: Calendar, title: 'Bookings without back & forth', desc: "Stop answering 'Are you available?'. Clients choose a service, pick a time and confirm instantly." },
               { icon: CreditCard, title: 'Payments that respect time', desc: 'Accept deposits or full payment before appointments. Protect your schedule and reduce no-shows.' },
               { icon: Clock, title: 'Your calendar, organised', desc: 'Working hours, unavailable dates, breaks and appointments all live in one place.' },
@@ -551,7 +551,7 @@ export const Landing: React.FC = () => {
               Frequently Asked Questions
             </h2>
             <p className="text-xs sm:text-sm text-zinc-500 font-normal">
-              Everything you need to know about getting started with Nile Booking
+              Everything you need to know about getting started with Vela
             </p>
           </div>
 

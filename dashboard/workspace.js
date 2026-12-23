@@ -1,9 +1,9 @@
-// Vela AI Workspace Controller
+// Vela Workspace Controller
 // Single source of truth for merchant dashboard, catalogue, connected channels, and booking state
 
 const byId = id => document.getElementById(id);
 const page = byId('workspacePage');
-const storageKey = 'vela.preview.workspace.v1';
+const storageKey = 'vela.preview.workspace.v2';
 
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
@@ -18,179 +18,78 @@ function escapeHtml(str) {
 let originatingScreen = 'agent';
 
 const defaultWorkspace = {
-  name: 'Studio Teni',
-  slug: 'studioteni',
+  name: '',
+  slug: '',
   trade: 'barber',
-  location: '14 Bishop Oluwole St, Victoria Island · Lagos',
+  location: '',
   serviceAreaOnly: false,
-  bio: 'Clean studio space for precision haircuts, low-taper fades, and executive portraits. We pride ourselves on punctuality, pristine hygiene, and exceptional craftsmanship.',
-  phone: '+234 803 123 4567',
-  email: 'hello@studioteni.ng',
+  bio: '',
+  phone: '',
+  email: '',
   walkIns: 0,
   inboxMode: 'draft',
-  lastPublishedAt: '24 Nov 2026, 14:10',
+  lastPublishedAt: '',
   hasUnpublishedChanges: false,
   customDomain: '',
   customDomainVerified: false,
   channels: {
-    whatsapp: { connected: true, identity: '+234 803 123 4567', name: 'Meta Cloud API', lastSync: '2m ago' },
-    email: { connected: true, identity: 'hello@studioteni.ng', name: 'Resend / SMTP', lastSync: '12m ago' },
-    instagram: { connected: true, identity: '@studioteni_ng', name: 'Meta Graph API', lastSync: '5m ago' },
-    tiktok: { connected: true, identity: '@studioteni', name: 'TikTok Messaging API', lastSync: '28m ago' }
+    whatsapp: { connected: false, identity: '', name: '', lastSync: '' },
+    email: { connected: false, identity: '', name: '', lastSync: '' },
+    instagram: { connected: false, identity: '', name: '', lastSync: '' },
+    tiktok: { connected: false, identity: '', name: '', lastSync: '' }
   },
-  clientGalleries: [
-    {
-      id: 'gal-amaka',
-      title: 'Amaka’s wedding gallery',
-      clientName: 'Amaka Obi',
-      clientEmail: 'amaka.obi@gmail.com',
-      eventDate: '14 Feb 2026',
-      status: 'private_proof',
-      coverPhoto: 'https://images.unsplash.com/photo-1519741497674-611481863552?w=800&fit=crop',
-      source: 'Dropbox',
-      sourceAccount: 'Studio Teni Portfolio Dropbox',
-      sourceFolder: '/Studio Teni Client Deliveries/Amaka Wedding 2026/',
-      photosCount: 0,
-      photos: []
-    },
-    {
-      id: 'gal-horizon',
-      title: 'Horizon Capital Executive Headshots',
-      clientName: 'Kemi Adeleke',
-      clientEmail: 'kemi.adeleke@horizoncap.ng',
-      eventDate: '20 Nov 2026',
-      status: 'published',
-      coverPhoto: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&fit=crop',
-      source: 'Google Drive',
-      sourceAccount: 'studioteni@gmail.com',
-      sourceFolder: 'Corporate / Horizon Headshots',
-      photosCount: 18,
-      photos: []
-    }
-  ],
-  servicesList: [
-    { id: 'srv-1', name: 'Signature Haircut & Beard Trim', duration: 45, buffer: 15, price: 10000, deposit: 2000, staff: 'Dele (Chair 1)', status: 'active', desc: 'Consultation, precision cut, beard sculpting, hot towel finish.' },
-    { id: 'srv-2', name: 'Executive Low Taper Fade', duration: 35, buffer: 10, price: 8000, deposit: 2000, staff: 'Dele (Chair 1)', status: 'active', desc: 'Low skin taper, razor edge lineup, hair conditioning oil.' },
-    { id: 'srv-3', name: 'Studio Portrait Session', duration: 60, buffer: 15, price: 45000, deposit: 15000, staff: 'Teni (Studio A)', status: 'active', desc: '1-hour studio session, 2 outfits, 5 retouched master images.' },
-    { id: 'srv-4', name: 'Corporate Headshots Package', duration: 180, buffer: 30, price: 350000, deposit: 140000, staff: 'Teni (Studio A)', status: 'active', desc: 'Mobile studio setup for 18 executive staff on-location.' }
-  ],
-  photos: [
-    { id: 'look-taper-01', title: 'Low Taper Transformation', serviceId: 'srv-2', serviceName: 'Executive Low Taper Fade', category: 'Haircuts', src: 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=600&h=400&fit=crop', isCover: false },
-    { id: 'look-fade-02', title: 'Signature Fade & Beard Care', serviceId: 'srv-1', serviceName: 'Signature Haircut & Beard Trim', category: 'Beard & Hair', src: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=600&h=400&fit=crop', isCover: true },
-    { id: 'look-photo-03', title: 'Executive Studio Portrait', serviceId: 'srv-3', serviceName: 'Studio Portrait Session', category: 'Portraits', src: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&h=400&fit=crop', isCover: false }
-  ],
-  bookingsList: [
-    { id: 'VB-101', clientName: 'Tobi Adebayo', clientPhone: '+234 802 345 6789', serviceName: 'Signature Haircut & Beard Trim', dateSlot: 'Today at 1:00 PM', staff: 'Dele (Chair 1)', totalPrice: 10000, depositPaid: 2000, balanceDue: 8000, status: 'Confirmed · Deposit Paid', notes: 'Skin fade on sides, trim beard line lightly' },
-    { id: 'VB-102', clientName: 'Babatunde Ojo', clientPhone: '+234 803 998 7766', serviceName: 'Executive Low Taper Fade', dateSlot: 'Today at 2:30 PM', staff: 'Dele (Chair 1)', totalPrice: 8000, depositPaid: 2000, balanceDue: 6000, status: 'Rescheduled · Slot Confirmed', notes: 'Delayed in traffic on Third Mainland' },
-    { id: 'VB-103', clientName: 'Chuka Nnamdi', clientPhone: '+234 809 112 3344', serviceName: 'Signature Haircut & Beard Trim', dateSlot: 'Today at 4:15 PM', staff: 'Dele (Chair 1)', totalPrice: 10000, depositPaid: 2000, balanceDue: 8000, status: 'Draft Pending Approval', notes: 'First-time inquiry via WhatsApp' }
-  ],
-  conversations: [
-    {
-      id: 'conv-1',
-      channel: 'whatsapp',
-      sender: 'Chuka Nnamdi',
-      phone: '+234 809 112 3344',
-      time: 'Just now',
-      status: 'needs_approval',
-      message: '“Boss, can I come around 4 for haircut and beard? How much?”',
-      context: 'First-time client · Chair 1 (Dele) open at 4:15 PM · Haircut & Beard (₦10,000)',
-      draftText: '“Haircut and beard is ₦10,000. Dele has a 4:15 PM opening today at Studio Teni (14 Bishop Oluwole St). Would you like me to hold this chair for you with a ₦2,000 deposit?”',
-      actionLabel: 'Approve & send WhatsApp'
-    },
-    {
-      id: 'conv-2',
-      channel: 'email',
-      sender: 'Kemi Adeleke (HR · Horizon Capital)',
-      email: 'kemi.adeleke@horizoncap.ng',
-      time: '28m ago',
-      status: 'needs_approval',
-      message: '“We need headshots for 18 staff at our Victoria Island office. Can you send a quote?”',
-      context: 'Corporate inquiry · 18 people · On-location Victoria Island · ₦350,000 package',
-      draftText: '“Hello Kemi, attached is Quotation #VQ-2026-112 for 18 executive staff headshots on-location (₦350,000 total · ₦140,000 deposit to secure Thursday 3 Dec).”',
-      actionLabel: 'Review quotation',
-      isQuote: true
-    },
-    {
-      id: 'conv-3',
-      channel: 'whatsapp',
-      sender: 'Babatunde Ojo',
-      phone: '+234 803 998 7766',
-      time: '2h ago',
-      status: 'needs_approval',
-      message: '“I\'m stuck in traffic on Third Mainland, can we shift my 1:00 PM to 2:30 PM?”',
-      context: 'Existing appointment · Dele calendar verified: 2:30 PM slot open',
-      draftText: '“No problem Babatunde! Dele\'s 2:30 PM slot was free so we\'ve shifted your appointment to 2:30 PM today. Drive safe, see you soon.”',
-      actionLabel: 'Confirm shift & reply'
-    },
-    {
-      id: 'conv-4',
-      channel: 'instagram',
-      sender: '@kene_o (Kenechukwu)',
-      handle: '@kene_o',
-      time: '45m ago',
-      status: 'needs_approval',
-      message: '“Do you take walk-ins in Yaba or VI? I need a clean taper this evening.”',
-      context: 'Instagram DM from transformation video · VI Studio · Open till 7:00 PM',
-      draftText: '“Hey Kene! We\'re located at 14 Bishop Oluwole St, Victoria Island. Dele has an opening at 5:30 PM today! You can lock it in here: studioteni.vela.ng/book”',
-      actionLabel: 'Approve & send Instagram DM'
-    },
-    {
-      id: 'conv-5',
-      channel: 'tiktok',
-      sender: '@tayo_cuts',
-      handle: '@tayo_cuts',
-      time: '1h ago',
-      status: 'needs_approval',
-      message: '“Drop address abeg! How much for the taper in the video?”',
-      context: 'TikTok Message on Low Taper transformation · Price: ₦8,000',
-      draftText: '“Studio Teni is at 14 Bishop Oluwole St, Victoria Island. Executive Low Taper is ₦8,000. Book here with ₦2k deposit: studioteni.vela.ng/book”',
-      actionLabel: 'Approve & send TikTok reply'
-    },
-    {
-      id: 'conv-6',
-      channel: 'whatsapp',
-      sender: 'Adaeze Obi',
-      phone: '+234 818 223 3445',
-      time: '3h ago',
-      status: 'routine_replied',
-      message: '“What time do you close on Friday and where are you located?”',
-      context: 'Routine enquiry · Location & hours auto-replied',
-      draftText: '“We’re open until 7:00 PM on Friday! Studio Teni is located at 14 Bishop Oluwole St, Victoria Island. You can lock in a chair here: studioteni.vela.ng/book”',
-      actionLabel: 'Auto-replied'
-    }
-  ]
+  clientGalleries: [],
+  servicesList: [],
+  photos: [],
+  bookingsList: [],
+  conversations: [],
+  salesProfile: {
+    trade: 'barber',
+    priorityServiceId: '',
+    priorityServiceName: '',
+    priorityPrice: 0,
+    priorityDuration: 0,
+    priorityDeposit: 0,
+    buyingJourney: '',
+    customerFriction: '',
+    proofAssetUrl: '',
+    proofAssetTitle: '',
+    targetLocation: '',
+    quietPeriods: '',
+    campaignStage: ''
+  }
 };
 
 const defaultSalesProfileBarber = {
   trade: 'barber',
-  priorityServiceId: 'srv-1',
-  priorityServiceName: 'Signature Haircut & Beard Trim',
-  priorityPrice: 10000,
-  priorityDuration: 45,
-  priorityDeposit: 2000,
-  buyingJourney: 'A new client saw a low taper fade transformation video I posted, sent me the clip on WhatsApp and asked if I could do the exact same cut and how much it costs.',
-  customerFriction: 'Where in Yaba/VI are you located? Is full beard shaping and hot towel included in the ₦10,000 price? Do I need to book in advance or can I walk in?',
-  proofAssetUrl: 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?w=600&h=400&fit=crop',
-  proofAssetTitle: 'Executive Low Taper Transformation',
-  targetLocation: '14 Bishop Oluwole St, Victoria Island (Near Yaba corridor)',
-  quietPeriods: 'Wednesday afternoons (1:00 PM – 5:00 PM) are usually quiet with 4 open chairs. Saturdays are already at full capacity.',
-  campaignStage: 'recommendation'
+  priorityServiceId: '',
+  priorityServiceName: '',
+  priorityPrice: 0,
+  priorityDuration: 0,
+  priorityDeposit: 0,
+  buyingJourney: '',
+  customerFriction: '',
+  proofAssetUrl: '',
+  proofAssetTitle: '',
+  targetLocation: '',
+  quietPeriods: '',
+  campaignStage: ''
 };
 
 const defaultSalesProfilePhotographer = {
   trade: 'photographer',
-  priorityServiceId: 'srv-4',
-  priorityServiceName: 'Corporate Headshots Package',
-  priorityPrice: 350000,
-  priorityDuration: 180,
-  priorityDeposit: 140000,
-  buyingJourney: 'An HR Director at Horizon Capital saw our corporate leadership portraits on LinkedIn, emailed us to ask for an on-location team shoot quote for 18 staff members.',
-  customerFriction: 'Do you bring the mobile studio setup to our Victoria Island office? How many days until edited photos are delivered? Can you provide a formal quotation for accounting?',
-  proofAssetUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&h=400&fit=crop',
-  proofAssetTitle: 'Executive Leadership Headshots',
-  targetLocation: 'On-location corporate offices in Victoria Island / Ikoyi',
-  quietPeriods: 'Mid-week enterprise bookings (Wednesdays & Thursdays). Weekend studio slots fill up, but weekday corporate bookings need proactive sales outreach.',
-  campaignStage: 'recommendation'
+  priorityServiceId: '',
+  priorityServiceName: '',
+  priorityPrice: 0,
+  priorityDuration: 0,
+  priorityDeposit: 0,
+  buyingJourney: '',
+  customerFriction: '',
+  proofAssetUrl: '',
+  proofAssetTitle: '',
+  targetLocation: '',
+  quietPeriods: '',
+  campaignStage: ''
 };
 
 defaultWorkspace.salesProfile = { ...defaultSalesProfileBarber };
@@ -1086,10 +985,10 @@ function renderInbox() {
   filterStrip.innerHTML = `
     <button class="page-hero-tab ${currentInboxFilter === 'all' ? 'active' : ''}" onclick="setInboxFilter('all')">All Messages (${workspace.conversations.length})</button>
     <button class="page-hero-tab ${currentInboxFilter === 'pending' ? 'active' : ''}" onclick="setInboxFilter('pending')">Needs Decision (${pendingCount})</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'whatsapp' ? 'active' : ''}" onclick="setInboxFilter('whatsapp')">WhatsApp (3)</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'email' ? 'active' : ''}" onclick="setInboxFilter('email')">Email (1)</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'instagram' ? 'active' : ''}" onclick="setInboxFilter('instagram')">Instagram (1)</button>
-    <button class="page-hero-tab ${currentInboxFilter === 'tiktok' ? 'active' : ''}" onclick="setInboxFilter('tiktok')">TikTok (1)</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'whatsapp' ? 'active' : ''}" onclick="setInboxFilter('whatsapp')">WhatsApp (${workspace.conversations.filter(c => c.channel === 'whatsapp').length})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'email' ? 'active' : ''}" onclick="setInboxFilter('email')">Email (${workspace.conversations.filter(c => c.channel === 'email').length})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'instagram' ? 'active' : ''}" onclick="setInboxFilter('instagram')">Instagram (${workspace.conversations.filter(c => c.channel === 'instagram').length})</button>
+    <button class="page-hero-tab ${currentInboxFilter === 'tiktok' ? 'active' : ''}" onclick="setInboxFilter('tiktok')">TikTok (${workspace.conversations.filter(c => c.channel === 'tiktok').length})</button>
   `;
   container.append(filterStrip);
 
@@ -1104,10 +1003,12 @@ function renderInbox() {
     const empty = el('div', '', 'inbox-thread-card');
     empty.style.textAlign = 'center';
     empty.style.padding = '48px 20px';
-    empty.innerHTML = `
-      <div style="font-size:24px; margin-bottom:8px;">☕</div>
+    empty.innerHTML = workspace.conversations.length === 0 ? `
+      <div style="font-weight:700; font-size:15px; color:#161817; margin-bottom:4px;">Your inbox is empty</div>
+      <p style="font-size:12.5px; color:#777; margin:0;">Client conversations will appear here after you connect a channel.</p>
+    ` : `
       <div style="font-weight:700; font-size:15px; color:#161817; margin-bottom:4px;">No messages in this filter</div>
-      <p style="font-size:12.5px; color:#777; margin:0;">All client requests in this view have been reviewed or resolved.</p>
+      <p style="font-size:12.5px; color:#777; margin:0;">There are no conversations in this view.</p>
     `;
     list.append(empty);
   }
@@ -2968,13 +2869,7 @@ function recordWalkIn(btn) {
 // -------------------------------------------------------------
 // RENDER CLIENTS (360° CUSTOMER DIRECTORY)
 // -------------------------------------------------------------
-const clientsDirectory = [
-  { name: 'Tobi Adebayo', phone: '+234 802 345 6789', email: 'tobi.a@gmail.com', visits: 4, spend: 38000, lastService: 'Signature Haircut & Beard', lastDate: 'Today 1:00 PM', notes: 'Prefers sharp hairline, Dele chair 1' },
-  { name: 'Kemi Adeleke', phone: '+234 803 111 2233', email: 'kemi.adeleke@horizoncap.ng', company: 'Horizon Capital', visits: 1, spend: 350000, lastService: '18-Staff Corporate Headshots', lastDate: 'Inquiry 28m ago', notes: 'HR coordinator for Horizon Capital on-location shoot' },
-  { name: 'Chuka Nnamdi', phone: '+234 809 112 3344', email: 'chuka.n@yahoo.com', visits: 1, spend: 10000, lastService: 'Signature Haircut & Beard', lastDate: 'Today 4:15 PM', notes: 'First-time client, reserved via WhatsApp' },
-  { name: 'Babatunde Ojo', phone: '+234 803 998 7766', email: 'babatunde@ojo.ng', visits: 6, spend: 52000, lastService: 'Executive Low Taper', lastDate: 'Today 2:30 PM', notes: 'Regular Friday client' },
-  { name: 'Mrs. Yemi Balogun', phone: '+234 805 443 2211', email: 'yemi.balogun@gmail.com', visits: 2, spend: 350000, lastService: 'Wedding Photography', lastDate: 'Friday 27 Nov', notes: 'Lekki Catholic church wedding' }
-];
+const clientsDirectory = [];
 
 function renderClients() {
   const container = el('div');
@@ -3033,7 +2928,11 @@ function renderClients() {
 function renderMoney() {
   const container = el('div');
   const apps = (typeof workspace !== 'undefined' && workspace.connectedApps) ? workspace.connectedApps : getAppsState();
-  const defaultProvider = apps.flutterwave?.isDefault ? 'Flutterwave' : 'Paystack';
+  const defaultProvider = apps.flutterwave?.isDefault ? 'Flutterwave' : apps.paystack?.isDefault ? 'Paystack' : null;
+  const bookings = workspace.bookingsList || [];
+  const totalBooked = bookings.reduce((sum, booking) => sum + (booking.totalPrice || 0), 0);
+  const deposits = bookings.reduce((sum, booking) => sum + (booking.depositPaid || 0), 0);
+  const outstanding = bookings.reduce((sum, booking) => sum + (booking.balanceDue || 0), 0);
 
   const heroBar = el('div', '', 'page-hero-header');
   heroBar.innerHTML = `
@@ -3047,10 +2946,7 @@ function renderMoney() {
         </div>
       </div>
       <div class="page-hero-actions">
-        <span style="font-size:12px; color:#555; background:#FAF9F5; border:1px solid #E5E7EB; border-radius:6px; padding:6px 10px; display:inline-flex; align-items:center; gap:6px;">
-          <span style="width:8px; height:8px; border-radius:50%; background:#15803d;"></span>
-          Default NGN Gateway: <strong>${defaultProvider}</strong>
-        </span>
+        ${defaultProvider ? `<span style="font-size:12px; color:#555; background:#FAF9F5; border:1px solid #E5E7EB; border-radius:6px; padding:6px 10px; display:inline-flex; align-items:center; gap:6px;"><span style="width:8px; height:8px; border-radius:50%; background:#15803d;"></span>Default NGN Gateway: <strong>${defaultProvider}</strong></span>` : ''}
         <a href="#apps?category=payments" class="page-hero-btn-secondary" title="Configure Paystack, Flutterwave or Stripe in Connected Apps">Payment setup</a>
         <a href="#inbox" class="page-hero-btn-secondary">Review quote enquiries</a>
       </div>
@@ -3061,16 +2957,16 @@ function renderMoney() {
   const stats = el('div', '', 'money-stats-grid');
   stats.innerHTML = `
     <div class="money-stat-card">
-      <div class="money-stat-label">Total Invoiced & Quoted</div>
-      <div class="money-stat-val">₦842,000</div>
+      <div class="money-stat-label">Total Booked</div>
+      <div class="money-stat-val">₦${totalBooked.toLocaleString()}</div>
     </div>
     <div class="money-stat-card">
       <div class="money-stat-label">Deposits Verified</div>
-      <div class="money-stat-val" style="color:#15803d;">₦332,000</div>
+      <div class="money-stat-val" style="color:#15803d;">₦${deposits.toLocaleString()}</div>
     </div>
     <div class="money-stat-card">
       <div class="money-stat-label">Outstanding Balances</div>
-      <div class="money-stat-val" style="color:#b45309;">₦510,000</div>
+      <div class="money-stat-val" style="color:#b45309;">₦${outstanding.toLocaleString()}</div>
     </div>
   `;
   container.append(stats);
@@ -3078,6 +2974,17 @@ function renderMoney() {
   const ledger = el('div', '', 'inbox-item-card');
   ledger.style.padding = '0';
   ledger.style.overflow = 'hidden';
+  const rows = bookings.length ? bookings.map(booking => `
+        <tr>
+          <td><strong style="font-family:'JetBrains Mono';">#${escapeHtml(booking.id || '')}</strong></td>
+          <td>${escapeHtml(booking.clientName || '')}</td>
+          <td>${escapeHtml(booking.serviceName || '')}</td>
+          <td>₦${(booking.totalPrice || 0).toLocaleString()}</td>
+          <td style="color:#15803d;">₦${(booking.depositPaid || 0).toLocaleString()}</td>
+          <td style="color:#b45309;">₦${(booking.balanceDue || 0).toLocaleString()}</td>
+          <td>${escapeHtml(booking.status || '')}</td>
+        </tr>
+      `).join('') : '<tr><td colspan="7" style="text-align:center; color:#777; padding:28px;">No payments yet</td></tr>';
   ledger.innerHTML = `
     <table class="ledger-table">
       <thead>
@@ -3091,53 +2998,7 @@ function renderMoney() {
           <th>Status</th>
         </tr>
       </thead>
-      <tbody>
-        <tr>
-          <td><strong style="font-family:'JetBrains Mono';">#VQ-2026-112</strong></td>
-          <td>Kemi Adeleke (Horizon Capital)</td>
-          <td>18 Staff Corporate Headshots</td>
-          <td><strong>₦350,000</strong></td>
-          <td style="color:#15803d; font-weight:700;">₦140,000 (40%)</td>
-          <td style="color:#b45309; font-weight:700;">₦210,000</td>
-          <td><span class="inbox-status-tag" style="background:#fef3c7; color:#92400e;">Quoted</span></td>
-        </tr>
-        <tr>
-          <td><strong style="font-family:'JetBrains Mono';">#INV-101</strong></td>
-          <td>Tobi Adebayo</td>
-          <td>Signature Haircut & Beard</td>
-          <td>₦10,000</td>
-          <td style="color:#15803d;">₦2,000</td>
-          <td>₦8,000</td>
-          <td><span class="inbox-status-tag" style="background:#dcfce7; color:#166534;">Deposit Paid</span></td>
-        </tr>
-        <tr>
-          <td><strong style="font-family:'JetBrains Mono';">#INV-102</strong></td>
-          <td>Babatunde Ojo</td>
-          <td>Executive Low Taper Fade</td>
-          <td>₦8,000</td>
-          <td style="color:#15803d;">₦2,000</td>
-          <td>₦6,000</td>
-          <td><span class="inbox-status-tag" style="background:#dcfce7; color:#166534;">Deposit Paid</span></td>
-        </tr>
-        <tr>
-          <td><strong style="font-family:'JetBrains Mono';">#INV-103</strong></td>
-          <td>Chuka Nnamdi</td>
-          <td>Signature Haircut & Beard</td>
-          <td>₦10,000</td>
-          <td style="color:#15803d; font-weight:600;">₦${(workspace.bookingsList?.find(b => b.clientName.includes('Chuka'))?.depositPaid ?? 2000).toLocaleString()}</td>
-          <td style="color:#b45309; font-weight:600;">₦${(workspace.bookingsList?.find(b => b.clientName.includes('Chuka'))?.balanceDue ?? 8000).toLocaleString()}</td>
-          <td><span class="inbox-status-tag" style="background:#dcfce7; color:#166534;">Deposit Paid</span></td>
-        </tr>
-        <tr>
-          <td><strong style="font-family:'JetBrains Mono';">#VJ-394</strong></td>
-          <td>Mrs. Yemi Balogun</td>
-          <td>Wedding Shoot (Balogun)</td>
-          <td>₦350,000</td>
-          <td style="color:#15803d; font-weight:700;">₦140,000</td>
-          <td style="color:#b45309;">₦210,000</td>
-          <td><span class="inbox-status-tag" style="background:#dcfce7; color:#166534;">Deposit Verified</span></td>
-        </tr>
-      </tbody>
+      <tbody>${rows}</tbody>
     </table>
   `;
   container.append(ledger);
@@ -4768,6 +4629,18 @@ const defaultAppsCatalogue = {
 function getAppsState() {
   if (!workspace.connectedApps) {
     workspace.connectedApps = JSON.parse(JSON.stringify(defaultAppsCatalogue));
+    for (const app of Object.values(workspace.connectedApps)) {
+      app.status = 'disconnected';
+      app.isDefault = false;
+      app.connectionState = undefined;
+      app.accountIdentity = 'Unconnected';
+      app.settlementAccount = '';
+      app.permissions = {};
+      app.lastSync = 'Never';
+      app.health = 'Not connected';
+      app.config = {};
+      app.activityLog = [];
+    }
     save({ connectedApps: workspace.connectedApps });
   }
   for (const k of Object.keys(defaultAppsCatalogue)) {

@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/button';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Link2, ArrowRight, Check } from 'lucide-react';
-import { NileLogo } from '../../components/ui/NileLogo';
+import { VelaLogo } from '../../components/ui/VelaLogo';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -75,7 +75,7 @@ export const LinkNest: React.FC = () => {
               'Unlimited links and social media integration',
               'Analytics to track clicks and engagement',
               'Mobile-optimized design',
-              'Integration with Nile Booking for seamless booking links',
+              'Integration with Vela for seamless booking links',
             ].map((feature, index) => (
               <div key={index} className="flex items-start gap-3">
                 <Check className="w-5 h-5 text-[#22c55e] mt-0.5 flex-shrink-0" strokeWidth={2} />
@@ -105,8 +105,8 @@ export const LinkNest: React.FC = () => {
         <motion.div variants={fadeInUp} className="mt-12 text-center">
           <p className="text-sm text-gray-500 mb-4 font-light">Part of the Nile Ecosystem</p>
           <Link to="/" className="inline-flex items-center gap-2 text-[#22c55e] hover:text-green-600 transition-colors">
-            <NileLogo size="sm" />
-            <span className="font-semibold">Back to Nile Booking</span>
+            <VelaLogo size="sm" />
+            <span className="font-semibold">Back to Vela</span>
           </Link>
         </motion.div>
       </motion.div>
